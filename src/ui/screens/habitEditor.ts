@@ -7,18 +7,18 @@ import { CONDITIONS } from '../../data/conditions';
 import { FAMILIES } from '../../data/families';
 import { moveDef } from '../../data/moves';
 import { DUMMY_PARTY, DUMMY_SEED, DUMMY_TICKS } from '../../data/practice';
-import { blueprint } from '../../data/registry';
 import { subRoleDef } from '../../data/roles';
-import type { Habit } from '../../data/types';
+import type { Cell, CreatureInstance, Habit } from '../../data/types';
 import {
   actionLabel, actionOptions, conditionLabel, conditionOptions, defaultParam, fitTarget, moveDetail, paramChoices,
   targetLabel, targetOptions, validateHabit, type Option,
 } from '../../game/habitRules';
 import { toInstances } from '../../game/party';
-import { actionStage, lockReason } from '../../game/unlocks';
+import { slotInfo } from '../../game/progression';
+import { actionStage, lockReason, type UnlockState } from '../../game/unlocks';
 import { runBattle } from '../../sim/battle';
 import { formatEvent } from '../../sim/logFormat';
-import { buildHabits, grow } from '../../sim/state';
+import { buildHabits, grow, slotsFor, speciesOf } from '../../sim/state';
 import { ROLE_ICONS, tokenStyle } from '../art';
 import { draggable } from '../components/drag';
 import { openSheet } from '../components/sheet';
@@ -53,23 +53,48 @@ function optionList<T extends string>(opts: Option<T>[], current: string | undef
   return list;
 }
 
-export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
-  const { store } = nav;
-  const st = store.state;
-  const u = st.unlocks;
-  const cr = store.creature(uid)!;
-  const sp = blueprint(cr.speciesId);
-  const slot = st.party.find((p) => p.uid === uid);
-  const cell = slot?.cell ?? null;
-  const inst = { uid, speciesId: cr.speciesId, level: cr.level, bond: cr.bond, habits: cr.habits, cell: cell ?? { row: 0, col: 0 } };
-  const { instinctCount } = buildHabits(inst);
-  const slots = Math.min(sp.slotCap, 2 + cr.bond);
-  const ownCap = slots - instinctCount;
-  const habits = cr.habits.slice(0, ownCap);
+/** What the habit list editor works on: the roster creature, or a draft copy in the replay. */
+export type HabitEditTarget = {
+  speciesId: string;
+  cell: Cell | null;
+  unlocks: UnlockState;
+  /** Slots for the creature's own habits (its Instinct takes the rest). */
+  ownCap: number;
+  instinctCount: number;
+  slots: number;
+  /** Evolved creatures can have a different Instinct. */
+  evolved?: boolean;
+  /** Always the latest habits: pickers outlive the render that opened them. */
+  get(): Habit[];
+  set(next: Habit[]): void;
+};
 
-  // Pickers outlive the render that opened them, so always read the latest habits from the store.
-  const latest = () => store.creature(uid)!.habits.slice(0, ownCap);
-  const save = (next: Habit[]) => store.setHabits(uid, next);
+/** An edit target for a battle instance (the replay's draft habits). */
+export function editTargetFor(
+  inst: CreatureInstance, unlocks: UnlockState, get: () => Habit[], set: (next: Habit[]) => void,
+): HabitEditTarget {
+  const { instinctCount } = buildHabits(inst);
+  const slots = slotsFor(inst);
+  return { speciesId: inst.speciesId, cell: inst.cell, unlocks, ownCap: slots - instinctCount, instinctCount, slots, evolved: inst.evolved, get, set };
+}
+
+/** Instinct card, habit cards with pickers, reorder and delete, and the Add button. */
+export function habitListEditor(t: HabitEditTarget): HTMLElement {
+  const root = h('div', { class: 'habit-editor' });
+  const render = () => root.replaceChildren(...buildHabitList(t, (next) => {
+    t.set(next);
+    render();
+  }));
+  render();
+  return root;
+}
+
+function buildHabitList(t: HabitEditTarget, save: (next: Habit[]) => void): HTMLElement[] {
+  const { unlocks: u, cell, ownCap, instinctCount, slots } = t;
+  const sp = speciesOf({ speciesId: t.speciesId, evolved: t.evolved });
+  const cr = { speciesId: t.speciesId };
+  const habits = t.get().slice(0, ownCap);
+  const latest = () => t.get().slice(0, ownCap);
   const update = (i: number, patch: Partial<Habit>) => save(latest().map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   // ---- pickers
@@ -221,7 +246,7 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
   });
 
   const canAdd = habits.length < ownCap;
-  const firstMove = sp.moves.find((m) => !lockReason(actionStage(m), u) && moveDef(m)?.side === 'enemy') ?? 'guard';
+  const firstMove = sp.moves.find((m) => !lockReason(actionStage(m), u, m) && moveDef(m)?.side === 'enemy') ?? 'guard';
   const addBtn = h(
     'button',
     {
@@ -233,6 +258,44 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
       },
     },
     canAdd ? '+ Add habit' : `All ${slots} slots used`,
+  );
+
+  return [list, addBtn];
+}
+
+export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
+  const { store } = nav;
+  const st = store.state;
+  const u = st.unlocks;
+  const cr = store.creature(uid)!;
+  const sp = speciesOf(cr);
+  const slot = st.party.find((p) => p.uid === uid);
+  const cell = slot?.cell ?? null;
+  const inst = {
+    uid, speciesId: cr.speciesId, level: cr.level, bond: cr.bond, evolved: cr.evolved, slotsLost: cr.slotsLost,
+    habits: cr.habits, cell: cell ?? { row: 0, col: 0 },
+  };
+  const { instinctCount } = buildHabits(inst);
+  const { slots, cap: slotCap } = slotInfo(cr);
+  // A Wild Habit takes one of the creature's slots.
+  const wild = cr.wildHabit ? 1 : 0;
+  const ownCap = Math.max(0, slots - instinctCount - wild);
+  const habits = cr.habits.slice(0, ownCap);
+  const editor = habitListEditor({
+    speciesId: cr.speciesId, cell, unlocks: u, ownCap, instinctCount, slots, evolved: cr.evolved,
+    get: () => store.creature(uid)!.habits,
+    set: (next) => store.setHabits(uid, next),
+  });
+  const wildCard = cr.wildHabit && h(
+    'div',
+    { class: 'habit-card wild' },
+    h('div', { class: 'card-top' }, h('span', { 'aria-hidden': 'true' }, '✧'), h('strong', {}, 'Wild Habit'),
+      h('span', { class: 'muted small' }, 'caught with it · checked first · works even if locked')),
+    h('div', { class: 'sentence' },
+      h('span', { class: 'kw' }, 'When'), h('span', { class: 'part' }, conditionLabel(cr.wildHabit.condition, cr.wildHabit.param)),
+      h('span', { class: 'arrow' }, '→'), h('span', { class: 'part' }, targetLabel(cr.wildHabit.target)),
+      h('span', { class: 'arrow' }, '→'), h('span', { class: 'part' }, actionLabel(cr.wildHabit.action))),
+    h('p', { class: 'muted small' }, 'Extract it in the Den to unlock its pieces for every creature (this one loses a slot and its Bond).'),
   );
 
   // ---- Test
@@ -264,11 +327,12 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
     'ul',
     { class: 'moves' },
     ...sp.moves.map((m) => {
-      const lock = lockReason(actionStage(m), u);
+      const lock = lockReason(actionStage(m), u, m);
       return h('li', { class: lock ? 'locked' : '' }, h('strong', {}, (lock ? '🔒 ' : '') + actionLabel(m)), h('span', { class: 'muted small' }, ` ${lock ?? moveDetail(m)}`));
     }),
   );
   const stat = (k: 'hp' | 'atk' | 'mag' | 'def' | 'spd') => `${k.toUpperCase()} ${grow(sp.stats[k], cr.level)}`;
+
 
   return h(
     'section',
@@ -283,14 +347,14 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
     h(
       'div',
       { class: 'creature-card' },
-      h('div', { class: 'small' }, `${cap(sp.temperament)} · ${fam?.name ?? sp.family}${sp.mind ? ` · Mind: ${cap(sp.mind)}` : ''} · ${habits.length + instinctCount}/${slots} slots`),
+      h('div', { class: 'small' }, `${cap(sp.temperament)} · ${fam?.name ?? sp.family}${sp.mind ? ` · Mind: ${cap(sp.mind)}` : ''} · ${habits.length + instinctCount + wild}/${slots} slots (Bond ${cr.bond} · max ${slotCap})`),
       h('div', { class: 'muted small' }, ['hp', 'atk', 'mag', 'def', 'spd'].map((k) => stat(k as 'hp')).join(' · ')),
       h('div', { class: 'muted small' }, `Passive: ${role?.passive}`),
       moves,
       cell ? null : h('div', { class: 'note' }, 'Not in the party. Back-row checks are skipped until it is placed.'),
     ),
-    list,
-    addBtn,
+    wildCard,
+    editor,
     h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: test }, 'Test'), h('button', { onclick: () => nav.fight() }, 'Fight')),
   );
 }

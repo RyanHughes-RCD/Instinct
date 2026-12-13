@@ -4,7 +4,7 @@
 import { EXPEDITION, difficulty, enemyType } from '../../data/expeditions';
 import { blueprint } from '../../data/registry';
 import {
-  affixOf, battleFor, encounterClock, encounterLabel, isOver, maxHpOf, planEncounter, wipeBattle,
+  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, isOver, maxHpOf, planEncounter,
   type EncounterPlan, type ExpeditionState,
 } from '../../game/expedition';
 import type { BattleResult } from '../../sim/battle';
@@ -102,11 +102,11 @@ export function liveScreen(nav: Nav): HTMLElement {
     } else {
       loadBattle(`${e.seed}:${e.resolved}`, () => battleFor(e, plan, true));
     }
-  } else if (e.wipedOn !== undefined && loadedKey !== `${e.seed}:wipe`) {
+  } else if (e.wipedOn !== undefined) {
     view.clear();
     loaded = null;
     loadedKey = '';
-    caption.textContent = 'Press “Watch the wipe” to replay the last fight.';
+    caption.textContent = 'Open the replay to see what went wrong and test a fix.';
   }
   view.onEvent = (_i, ev) => {
     if (loaded) caption.textContent = ev ? formatEvent(ev, loaded.finalState) : 'Fight start';
@@ -146,7 +146,7 @@ export function liveScreen(nav: Nav): HTMLElement {
   // ---- actions and end cards
   const recall = () => {
     if (confirm('Recall the party? The run ends here; Seeds already earned are kept.')) {
-      nav.store.recall();
+      nav.store.recall(nav.now());
       loadedKey = '';
       view.clear();
     }
@@ -170,17 +170,14 @@ export function liveScreen(nav: Nav): HTMLElement {
         h('button', {
           class: 'primary',
           onclick: () => {
-            const w = wipeBattle(e);
-            if (!w) return toast('This wipe can’t be replayed');
-            loadedKey = '';
-            loadBattle(`${e.seed}:wipe`, () => w.result);
-            view.restart();
-            view.play();
+            const src = expeditionReplay(e, 'wipe');
+            if (!src) return toast('This wipe can’t be replayed');
+            nav.replay(src);
           },
-        }, 'Watch the wipe'),
+        }, 'Open replay'),
         h('button', { onclick: () => nav.go('party') }, 'Edit party'),
         h('button', { onclick: again }, 'Try again'),
-        h('button', { onclick: () => nav.store.recall() }, 'Dismiss'),
+        h('button', { onclick: () => nav.store.recall(nav.now()) }, 'Dismiss'),
       ),
     );
   } else if (e.completed) {
@@ -189,7 +186,7 @@ export function liveScreen(nav: Nav): HTMLElement {
       { class: 'panel end-card' },
       h('strong', { class: 'win' }, `${blueprint(e.bossId).name} defeated!`),
       h('p', { class: 'small' }, `Run complete · ${e.seedsEarned} Seeds earned`),
-      h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: again }, 'Go again'), h('button', { onclick: () => nav.store.recall() }, 'Done')),
+      h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: again }, 'Go again'), h('button', { onclick: () => nav.store.recall(nav.now()) }, 'Done')),
     );
   }
 
@@ -217,6 +214,8 @@ export function liveScreen(nav: Nav): HTMLElement {
       h('div', { class: 'segs', role: 'group', 'aria-label': 'Speed' }, ...speedBtns),
       h('button', { class: 'icon-btn', 'aria-label': 'Replay', title: 'Replay', onclick: () => view.hasBattle && view.restart() }, '⟲'),
       h('button', { class: 'icon-btn', 'aria-label': 'Skip to end', title: 'Skip to end', onclick: () => view.hasBattle && view.skipToEnd() }, '⏭'),
+      !over && planEncounter(e, e.resolved).kind !== 'rest' &&
+        h('button', { onclick: () => { const src = expeditionReplay(e, 'current'); if (src) nav.replay(src); } }, 'Debug'),
       !over && h('button', { class: 'recall', onclick: recall }, 'Recall'),
     ),
     party,

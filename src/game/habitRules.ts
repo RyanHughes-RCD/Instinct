@@ -9,7 +9,7 @@ import { STATUSES } from '../data/statuses';
 import { TARGETS, targetDef } from '../data/targets';
 import type { ActionId, Cell, ConditionId, Habit, SignalId, SpeciesDef, TargetId } from '../data/types';
 import { actionSide, canUseAction } from '../sim/habits';
-import { actionStage, conditionStage, lockReason, SIGNAL_STAGE, targetStage, type UnlockState } from './unlocks';
+import { actionStage, conditionStage, isUnlocked, lockReason, MAX_STAGE, SIGNAL_STAGE, targetStage, type UnlockState } from './unlocks';
 
 export type OptionState = 'ok' | 'invalid' | 'locked';
 export type Option<T extends string> = { id: T; label: string; state: OptionState; reason?: string; detail?: string };
@@ -66,7 +66,7 @@ export function paramChoices(def: ConditionDef, u: UnlockState): Option<string>[
     case 'count':
     case 'turns': {
       const [lo, hi] = def.range ?? [1, 5];
-      const step = def.step ?? 1;
+      const step = def.param === 'percent' && u.fineParams ? 5 : def.step ?? 1;
       const out: Option<string>[] = [];
       for (let v = lo; v <= hi; v += step) out.push({ id: String(v), label: def.param === 'percent' ? `${v}%` : String(v), state: 'ok' });
       return out;
@@ -92,16 +92,21 @@ function sideProblem(action: ActionId, target: TargetId): string | null {
   return null;
 }
 
-/** Problems that make a habit unusable for this creature. Empty = valid. */
-export function validateHabit(speciesId: string, cell: Cell | null, habit: Habit, u: UnlockState): string[] {
+/**
+ * Problems that make a habit unusable for this creature. Empty = valid.
+ * `ignoreLocks` is for a creature's own Wild Habit, which works before its pieces are unlocked.
+ */
+export function validateHabit(speciesId: string, cell: Cell | null, habit: Habit, u: UnlockState, ignoreLocks = false): string[] {
   const sp = blueprint(speciesId);
   const out: string[] = [];
-  const cLock = lockReason(conditionStage(habit.condition), u);
-  if (cLock) out.push(`Condition locked. ${cLock}`);
-  const tLock = lockReason(targetStage(habit.target), u);
-  if (tLock) out.push(`Target locked. ${tLock}`);
-  const aLock = lockReason(actionStage(habit.action), u);
-  if (aLock) out.push(`${actionLabel(habit.action)} locked. ${aLock}`);
+  if (!ignoreLocks) {
+    const cLock = lockReason(conditionStage(habit.condition), u, habit.condition);
+    if (cLock) out.push(`Condition locked. ${cLock}`);
+    const tLock = lockReason(targetStage(habit.target), u, habit.target);
+    if (tLock) out.push(`Target locked. ${tLock}`);
+    const aLock = lockReason(actionStage(habit.action), u, habit.action);
+    if (aLock) out.push(`${actionLabel(habit.action)} locked. ${aLock}`);
+  }
   if (!canUseAction(sp, habit.action)) out.push(`${sp.name} can't use ${actionLabel(habit.action)}`);
   const side = sideProblem(habit.action, habit.target);
   if (side) out.push(side);
@@ -109,7 +114,7 @@ export function validateHabit(speciesId: string, cell: Cell | null, habit: Habit
   if (m && m.range === 'melee' && cell && cell.row === BACK_ROW) out.push(`${m.name} is melee and can't be used from the Back row`);
   const def = CONDITIONS.find((c) => c.id === habit.condition)!;
   if (def.param) {
-    const choices = paramChoices(def, u);
+    const choices = paramChoices(def, ignoreLocks ? { ...u, fineParams: true, stage: MAX_STAGE } : u);
     const hit = choices.find((c) => c.id === String(habit.param));
     if (!hit) out.push('Pick a value for the condition');
     else if (hit.state === 'locked') out.push(`Signal ${habit.param} is locked`);
@@ -122,7 +127,7 @@ export function validateHabit(speciesId: string, cell: Cell | null, habit: Habit
 export function conditionOptions(u: UnlockState): Option<ConditionId>[] {
   return sortOptions(
     CONDITIONS.map((c) => {
-      const reason = lockReason(c.stage, u);
+      const reason = lockReason(c.stage, u, c.id);
       return { id: c.id, label: c.label, state: reason ? 'locked' : 'ok', reason: reason ?? undefined };
     }),
   );
@@ -131,7 +136,7 @@ export function conditionOptions(u: UnlockState): Option<ConditionId>[] {
 export function targetOptions(habit: Habit, u: UnlockState): Option<TargetId>[] {
   return sortOptions(
     TARGETS.map((t) => {
-      const lock = lockReason(t.stage, u);
+      const lock = lockReason(t.stage, u, t.id);
       if (lock) return { id: t.id, label: t.label, state: 'locked', reason: lock };
       const bad =
         sideProblem(habit.action, t.id) ??
@@ -146,7 +151,7 @@ export function actionOptions(speciesId: string, cell: Cell | null, u: UnlockSta
   const sp = blueprint(speciesId);
   return sortOptions(
     actionsFor(sp).map((id) => {
-      const lock = lockReason(actionStage(id), u);
+      const lock = lockReason(actionStage(id), u, id);
       const m = moveDef(id);
       const detail = m ? moveDetail(id) : sharedActionDef(id)?.description;
       if (lock) return { id, label: actionLabel(id), state: 'locked', reason: lock, detail };
@@ -184,7 +189,7 @@ export function fitTarget(habit: Habit, u: UnlockState): TargetId {
   if (!sideProblem(habit.action, habit.target)) return habit.target;
   const side = actionSide(habit.action);
   const prefs: TargetId[] = side === 'self' ? ['self'] : side === 'ally' ? ['lowest_hp_ally', 'self'] : ['nearest_enemy', 'lowest_hp_enemy'];
-  return prefs.find((t) => targetStage(t) <= u.stage) ?? prefs[0];
+  return prefs.find((t) => isUnlocked(t, targetStage(t), u)) ?? prefs[0];
 }
 
 function sortOptions<T extends string>(list: Option<T>[]): Option<T>[] {

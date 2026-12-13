@@ -27,3 +27,8 @@ export function toast(msg: string): void {
     setTimeout(() => t.remove(), 300);
   }, 2200);
 }
+
+/** Drop the null/false entries of a child list (for replaceChildren). */
+export function nodes(...kids: Child[]): (Node | string)[] {
+  return kids.filter((k): k is Node | string => k !== null && k !== undefined && k !== false);
+}

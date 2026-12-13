@@ -5,6 +5,7 @@ import {
 } from '../src/game/habitRules';
 import { fitParty, partyWarnings, placeCreature, toInstances } from '../src/game/party';
 import { startingParty, startingRoster } from '../src/game/roster';
+import { sandboxState } from '../src/game/dev';
 import { Store } from '../src/game/store';
 import { CONDITIONS } from '../src/data/conditions';
 import type { UnlockState } from '../src/game/unlocks';
@@ -108,7 +109,7 @@ describe('grid editor rules', () => {
 
 describe('M2 acceptance: moving a creature Back → Front changes the fight', () => {
   it('Brute pair: default layout loses, Cragling in Front wins', () => {
-    const store = new Store();
+    const store = new Store(sandboxState());
     const fight = PRACTICE_FIGHTS.find((f) => f.id === 'brute_pair')!;
     const run = () => runBattle(toInstances(store.state.party, store.state.roster, store.state.unlocks), fight.enemies, fight.seed);
     expect(run().winner).toBe('enemy');
@@ -117,7 +118,7 @@ describe('M2 acceptance: moving a creature Back → Front changes the fight', ()
   });
 
   it('changing a habit changes the fight', () => {
-    const store = new Store();
+    const store = new Store(sandboxState());
     store.place('c-cragling', { row: 0, col: 1 });
     const fight = PRACTICE_FIGHTS.find((f) => f.id === 'brute_pair')!;
     const run = () => runBattle(toInstances(store.state.party, store.state.roster, store.state.unlocks), fight.enemies, fight.seed);

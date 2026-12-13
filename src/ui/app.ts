@@ -1,7 +1,12 @@
 // App shell: bottom tab bar, current screen, the Habit Editor overlay, saving,
 // and the 1-second expedition clock with offline catch-up.
 
-import { MAX_OFFLINE_ENCOUNTERS, dueCount, encounterLabel, isOver } from '../game/expedition';
+import { STARTERS } from '../data/onboarding';
+import { blueprint } from '../data/registry';
+import { subRoleDef } from '../data/roles';
+import { hasNews } from '../game/advance';
+import { MAX_OFFLINE_ENCOUNTERS, dueCount, encounterLabel, expeditionReplay, isOver } from '../game/expedition';
+import { currentTip, tipText } from '../game/onboarding';
 import { Saver, loadGame } from '../game/persistence';
 import { Store, type ProgressSummary } from '../game/store';
 import { openSheet } from './components/sheet';
@@ -11,7 +16,12 @@ import { expeditionScreen, runFight } from './screens/expedition';
 import { habitEditorScreen } from './screens/habitEditor';
 import { mapScreen } from './screens/map';
 import { partyScreen } from './screens/party';
-import { placeholderScreen, tamerScreen } from './screens/tamer';
+import { closeReplay, hasReplay, openReplay, replayScreen } from './screens/replay';
+import { denScreen, fmtLeft } from './screens/den';
+import { tamerScreen } from './screens/tamer';
+import { tokenStyle } from './art';
+import { actionLabel } from '../game/habitRules';
+import { stageName } from '../game/unlocks';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'expedition', label: 'Expedition', icon: '⚔' },
@@ -33,6 +43,13 @@ function fmtAway(ms: number): string {
   return `${hrs} h ${m % 60} min`;
 }
 
+/** "Emberwyrm → 7, Cragling → 6": the highest level each creature reached. */
+function levelUps(s: ProgressSummary): string {
+  const best = new Map<string, { name: string; level: number }>();
+  for (const l of s.levelUps) best.set(l.uid, { name: l.name, level: Math.max(l.level, best.get(l.uid)?.level ?? 0) });
+  return [...best.values()].map((x) => `${x.name} → ${x.level}`).join(', ');
+}
+
 export function showSummary(nav: Nav, s: ProgressSummary): void {
   const e = nav.store.state.expedition;
   const fights = s.results.filter((r) => r.kind !== 'rest');
@@ -43,15 +60,35 @@ export function showSummary(nav: Nav, s: ProgressSummary): void {
     h(
       'ul',
       { class: 'summary-list' },
-      h('li', {}, h('strong', {}, String(s.results.length)), ` encounters resolved (${s.wins} won${rests ? `, ${rests} rest stop${rests > 1 ? 's' : ''}` : ''})`),
+      s.results.length > 0 && h('li', {}, h('strong', {}, String(s.results.length)), ` encounters resolved (${s.wins} won${rests ? `, ${rests} rest stop${rests > 1 ? 's' : ''}` : ''})`),
       s.runsCompleted > 0 && h('li', {}, h('strong', {}, String(s.runsCompleted)), ` run${s.runsCompleted > 1 ? 's' : ''} completed`),
-      h('li', {}, h('strong', { class: 'win' }, `+${s.seeds}`), ' Seeds'),
+      s.seeds > 0 && h('li', {}, h('strong', { class: 'win' }, `+${s.seeds}`), ' Seeds'),
       ...s.newClears.map((c) => h('li', { class: 'win' }, `First ${c} boss clear!`)),
       s.wiped && e?.wipedOn !== undefined && h('li', { class: 'loss' }, `Wiped on ${encounterLabel(e.wipedOn)}`),
       s.completed && h('li', { class: 'win' }, 'Run complete'),
+      s.ranksGained > 0 && h('li', { class: 'win' }, `Tamer rank ${s.rank}!`),
+      s.partySizeAfter > s.partySizeBefore && h('li', { class: 'win' }, `Party size ${s.partySizeAfter} unlocked`),
+      s.stageAfter > s.stageBefore && h('li', { class: 'win' }, `Unlocked ${stageName(s.stageAfter)}`),
+      s.levelUps.length > 0 && h('li', {}, `Level ups: ${levelUps(s)}`),
+      s.eggsFound > 0 && h('li', {}, h('strong', {}, String(s.eggsFound)), ` egg${s.eggsFound > 1 ? 's' : ''} found${s.eggsSold ? ` (${s.eggsSold} more sold: the nest is full)` : ''}`),
+      ...s.hatched.map((x) => h('li', { class: 'win' }, `${x.name} hatched${x.firstCatch ? ' · first catch!' : ''}`)),
+      ...s.scouts.map((x) => h('li', {}, `${x.names.join(' + ')} came back from scouting: +${x.seeds} Seeds${x.eggs.length ? `, ${x.eggs.length} egg${x.eggs.length > 1 ? 's' : ''}` : ''}`)),
       s.capped && h('li', { class: 'muted' }, `Offline progress is capped at 8 hours (${MAX_OFFLINE_ENCOUNTERS} encounters).`),
     ),
-    h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: () => { close(); nav.go('expedition'); } }, s.wiped ? 'See the wipe' : 'Watch')),
+    h(
+      'div',
+      { class: 'controls' },
+      s.wiped && e && h('button', {
+        class: 'primary',
+        onclick: () => {
+          close();
+          const src = expeditionReplay(e, 'wipe');
+          if (src) nav.replay(src);
+          else nav.go('expedition');
+        },
+      }, 'View replay'),
+      h('button', { class: s.wiped ? '' : 'primary', onclick: () => { close(); nav.go('expedition'); } }, s.wiped ? 'Expedition' : 'Watch'),
+    ),
   );
   const close = openSheet(`While you were away · ${fmtAway(s.awayMs)}`, body);
 }
@@ -74,6 +111,20 @@ export function mountApp(root: HTMLElement): void {
     go(t) {
       tab = t;
       editing = null;
+      closeReplay();
+      render();
+    },
+    replay(src) {
+      editing = null;
+      openReplay(src);
+      render();
+      window.scrollTo(0, 0);
+    },
+    closeReplay() {
+      closeReplay();
+      render();
+    },
+    rerender() {
       render();
     },
     edit(uid) {
@@ -90,22 +141,73 @@ export function mountApp(root: HTMLElement): void {
     },
   };
 
+  const starterScreen = () => h(
+    'section',
+    { class: 'screen starter' },
+    h('header', { class: 'screen-head' }, h('h1', {}, 'Choose your first creature')),
+    h('p', { class: 'hint' }, 'Your creatures fight on their own, following habits you write: “When X → target → do Y”. Pick a partner; a sturdy Cragling joins it.'),
+    ...STARTERS.map((id) => {
+      const sp = blueprint(id);
+      return h('button', {
+        class: 'panel starter-card',
+        onclick: () => {
+          const err = store.pickStarter(id, nav.now());
+          if (err) toast(err);
+          tab = 'party';
+          render();
+        },
+      },
+      h('span', { class: 'token-art big', style: tokenStyle(id) }, sp.name[0]),
+      h('span', {}, h('strong', {}, sp.name), h('span', { class: 'muted small' }, ` · ${subRoleDef(sp.subRole)?.name ?? sp.subRole} · ${sp.element}`),
+        h('span', { class: 'small block' }, `Moves: ${sp.moves.map(actionLabel).join(', ')}`)));
+    }),
+  );
+
+  const tipBanner = (): HTMLElement | null => {
+    const id = currentTip(store.state);
+    if (!id) return null;
+    const t = tipText(id);
+    const e = store.state.expedition;
+    const go: Record<string, [string, () => void] | undefined> = {
+      start_run: ['Map', () => nav.go('map')],
+      fix_fight3: ['Party', () => nav.go('party')],
+      first_wipe: e ? ['Open replay', () => { const src = expeditionReplay(e, 'wipe'); if (src) nav.replay(src); }] : undefined,
+      first_egg: ['Den', () => nav.go('den')],
+      shop_open: ['Tamer', () => nav.go('tamer')],
+      veteran_clear: ['Party', () => nav.go('party')],
+      novice_clear: ['Party', () => nav.go('party')],
+    };
+    const action = go[id];
+    return h('aside', { class: 'coach', role: 'note' },
+      h('strong', {}, t.title), h('p', { class: 'small' }, t.text),
+      h('div', { class: 'controls' },
+        action && h('button', { class: 'primary', onclick: action[1] }, action[0]),
+        h('button', { onclick: () => store.dismissTip(id) }, 'Got it')));
+  };
+
   const render = () => {
     const y = editing ? null : window.scrollY;
     let screen: HTMLElement;
-    if (editing) screen = habitEditorScreen(nav, editing);
+    if (hasReplay()) screen = replayScreen(nav);
+    else if (editing) screen = habitEditorScreen(nav, editing);
     else if (tab === 'expedition') screen = expeditionScreen(nav);
     else if (tab === 'party') screen = partyScreen(nav);
     else if (tab === 'tamer') screen = tamerScreen(nav);
     else if (tab === 'map') screen = mapScreen(nav);
-    else screen = placeholderScreen('Den', 'The Den, stations and the collection arrive in M5. For now every MVP species is in the Party tab’s Den strip.');
-    main.replaceChildren(screen);
+    else screen = denScreen(nav);
+    const tip = !editing && !hasReplay() ? tipBanner() : null;
+    if (!store.state.onboarding.starter) {
+      main.replaceChildren(starterScreen());
+      bar.replaceChildren();
+      return;
+    }
+    main.replaceChildren(...(tip ? [tip, screen] : [screen]));
     if (y !== null) window.scrollTo(0, y);
     bar.replaceChildren(
       ...TABS.map((t) =>
         h(
           'button',
-          { class: 'tab', 'aria-current': t.id === tab && !editing ? 'page' : undefined, onclick: () => nav.go(t.id) },
+          { class: 'tab', 'aria-current': t.id === tab && !editing && !hasReplay() ? 'page' : undefined, onclick: () => nav.go(t.id) },
           h('span', { class: 'tab-icon', 'aria-hidden': 'true' }, t.icon),
           h('span', { class: 'tab-label' }, t.label),
         ),
@@ -125,8 +227,10 @@ export function mountApp(root: HTMLElement): void {
     const due = e && !isOver(e) ? dueCount(e, Date.now()) - e.resolved : 0;
     const run = () => {
       const s = store.tick(Date.now());
-      if (fromAway && awayMs >= SUMMARY_AFTER_MS && s.results.length > 0) showSummary(nav, s);
-      if (s.results.length) saver.flush();
+      if (fromAway && awayMs >= SUMMARY_AFTER_MS && hasNews(s)) showSummary(nav, s);
+      else if (s.hatched.length) toast(s.hatched.map((x) => `${x.name} hatched!`).join(' '));
+      else if (s.ranksGained) toast(`Tamer rank ${s.rank}!`);
+      if (hasNews(s)) saver.flush();
     };
     if (due >= OVERLAY_AT) {
       busy = true;
@@ -151,7 +255,10 @@ export function mountApp(root: HTMLElement): void {
   advance(true);
 
   setInterval(() => {
-    if (document.visibilityState === 'visible') advance(false);
+    if (document.visibilityState !== 'visible') return;
+    advance(false);
+    const now = Date.now();
+    for (const el of document.querySelectorAll<HTMLElement>('[data-until]')) el.textContent = fmtLeft(Number(el.dataset.until) - now);
   }, 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {

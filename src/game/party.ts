@@ -4,6 +4,7 @@ import { moveDef } from '../data/moves';
 import { blueprint } from '../data/registry';
 import type { Cell, CreatureInstance } from '../data/types';
 import { validateHabit } from './habitRules';
+import { toInstance } from './progression';
 import type { OwnedCreature, PartySlot } from './roster';
 import type { UnlockState } from './unlocks';
 
@@ -54,11 +55,7 @@ export function fitParty(party: PartySlot[], u: UnlockState): PartySlot[] {
  * cell are switched off, so the editor's "can't fire here" warning holds in the fight.
  */
 export function toInstances(party: PartySlot[], roster: OwnedCreature[], u: UnlockState): CreatureInstance[] {
-  return party.map((p) => {
-    const c = roster.find((r) => r.uid === p.uid)!;
-    const habits = c.habits.map((h) => ({ ...h, enabled: h.enabled && validateHabit(c.speciesId, p.cell, h, u).length === 0 }));
-    return { uid: c.uid, speciesId: c.speciesId, level: c.level, bond: c.bond, habits, cell: { ...p.cell } };
-  });
+  return party.map((p) => toInstance(roster.find((r) => r.uid === p.uid)!, p.cell, u));
 }
 
 /** Common mistakes the grid editor warns about. */

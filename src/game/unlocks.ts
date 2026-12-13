@@ -1,5 +1,6 @@
-// Account-wide unlock state. M2 uses a stub you can change from the Tamer tab;
-// M5 derives it from tamer rank and boss clears.
+// Account-wide unlock state: the Unlock track stage, party size and grid
+// width (derived from tamer rank and boss clears in progression.ts), plus
+// single pieces unlocked early by the Unlock Shop or Wild Habit extraction.
 
 import { sharedActionDef } from '../data/actions';
 import { CONDITIONS } from '../data/conditions';
@@ -8,7 +9,15 @@ import { TARGETS } from '../data/targets';
 import type { ActionId, ConditionId, SignalId, TargetId } from '../data/types';
 import { UNLOCK_STAGES } from '../data/unlocks';
 
-export type UnlockState = { stage: number; partySize: number; gridCols: 3 | 4 };
+export type UnlockState = {
+  stage: number;
+  partySize: number;
+  gridCols: 3 | 4;
+  /** Condition, target and action ids unlocked outside the track. */
+  extra?: string[];
+  /** Unlock Shop: percent params in steps of 5. */
+  fineParams?: boolean;
+};
 
 export const DEFAULT_UNLOCKS: UnlockState = { stage: 7, partySize: 3, gridCols: 3 };
 export const MAX_STAGE = UNLOCK_STAGES.length;
@@ -30,6 +39,13 @@ export function stageName(stage: number): string {
   return s ? `stage ${s.stage}: ${s.name} (${s.unlockedBy})` : `stage ${stage}`;
 }
 
-export function lockReason(stage: number, u: UnlockState): string | null {
-  return stage <= u.stage ? null : `Unlocks at ${stageName(stage)}`;
+/** Why a piece is locked, or null if it is usable. `id` lets single early unlocks through. */
+export function lockReason(stage: number, u: UnlockState, id?: string): string | null {
+  if (stage <= u.stage) return null;
+  if (id && u.extra?.includes(id)) return null;
+  return `Unlocks at ${stageName(stage)}`;
+}
+
+export function isUnlocked(id: string, stage: number, u: UnlockState): boolean {
+  return lockReason(stage, u, id) === null;
 }

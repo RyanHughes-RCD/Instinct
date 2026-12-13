@@ -1,12 +1,36 @@
-// The starting collection for M2: one of each MVP species. M5 replaces this
-// with starters, catching and hatching.
+// Owned creatures. A new game starts from a starter pick (onboarding.ts);
+// `startingRoster()` is the M2 sandbox (one of each MVP species at level 12),
+// still used by tests and the Tamer tab's dev tools.
 
 import { moveDef } from '../data/moves';
 import { SPECIES } from '../data/species';
 import type { Cell, Habit, SpeciesDef } from '../data/types';
+import { BOND_XP } from '../data/progression';
 import { DEFAULT_UNLOCKS } from './unlocks';
 
-export type OwnedCreature = { uid: string; speciesId: string; level: number; bond: number; habits: Habit[] };
+export type OwnedCreature = {
+  uid: string;
+  speciesId: string;
+  level: number;
+  /** XP into the current level. */
+  xp: number;
+  bond: number;
+  /** Total Bond XP (Bond level follows from it). */
+  bondXp: number;
+  habits: Habit[];
+  evolved?: boolean;
+  /** Slots lost to Wild Habit extraction. */
+  slotsLost?: number;
+  /** A habit it was caught with; works even if its pieces are locked. Extract to unlock them. */
+  wildHabit?: Habit;
+  shiny?: boolean;
+  /** The Den station it is assigned to. */
+  station?: 'training' | 'hearth' | 'scouting';
+};
+
+export function newCreature(uid: string, speciesId: string, level: number, bond: number, habits: Habit[]): OwnedCreature {
+  return { uid, speciesId, level, xp: 0, bond, bondXp: BOND_XP[Math.min(bond, BOND_XP.length - 1)], habits };
+}
 export type PartySlot = { uid: string; cell: Cell };
 
 export const START_LEVEL = 12;
@@ -23,7 +47,7 @@ export function defaultHabits(sp: SpeciesDef, stage = DEFAULT_UNLOCKS.stage): Ha
 }
 
 export function startingRoster(): OwnedCreature[] {
-  return SPECIES.map((sp) => ({ uid: `c-${sp.id}`, speciesId: sp.id, level: START_LEVEL, bond: 4, habits: defaultHabits(sp) }));
+  return SPECIES.map((sp) => newCreature(`c-${sp.id}`, sp.id, START_LEVEL, 4, defaultHabits(sp)));
 }
 
 /**

@@ -1,10 +1,11 @@
 // Battle state: plain JSON-safe data so it can be snapshotted, hashed and restored.
 
+import { EVOLUTIONS, EVOLVE_STAT_MULT } from '../data/evolutions';
 import { BOND_NUMBERS, BOND_SIZE } from '../data/families';
 import { GROWTH_PER_LEVEL } from '../data/elements';
 import { blueprint } from '../data/registry';
 import type {
-  BattleRules, BossMechanic, Cell, CreatureInstance, ElementId, FamilyId, Habit, MindId, RoleId, SignalId,
+  BattleRules, BossMechanic, Cell, CreatureInstance, ElementId, FamilyId, Habit, MindId, RoleId, SignalId, SpeciesDef,
   StatusId, SubRoleId, TargetId, Temperament,
 } from '../data/types';
 import { hashString } from './rng';
@@ -84,17 +85,39 @@ export function grow(base: number, level: number): number {
   return Math.floor(base * (1 + GROWTH_PER_LEVEL * (level - 1)));
 }
 
-/** Habit slots for an instance: min(slotCap, 2 + bond); a missing bond means the species cap. */
+/** The species as this instance has it: evolution changes the name, stats and one trait. */
+export function speciesOf(inst: Pick<CreatureInstance, 'speciesId' | 'evolved'>): SpeciesDef {
+  const sp = blueprint(inst.speciesId);
+  const evo = inst.evolved ? EVOLUTIONS[inst.speciesId] : undefined;
+  if (!evo) return sp;
+  const st = sp.stats;
+  const m = (n: number) => Math.floor(n * EVOLVE_STAT_MULT);
+  return {
+    ...sp,
+    name: evo.name,
+    stats: { hp: m(st.hp), atk: m(st.atk), mag: m(st.mag), def: m(st.def), spd: m(st.spd) },
+    slotCap: sp.slotCap + (evo.change.type === 'slot' ? 1 : 0),
+    instinct: evo.change.type === 'instinct' ? evo.change.instinct : sp.instinct,
+    mind: evo.change.type === 'mind' ? evo.change.mind : sp.mind,
+  };
+}
+
+/** Slot cap after extraction losses (never below 2). */
+export function slotCapOf(inst: Pick<CreatureInstance, 'speciesId' | 'evolved' | 'slotsLost'>): number {
+  return Math.max(2, speciesOf(inst).slotCap - (inst.slotsLost ?? 0));
+}
+
+/** Habit slots for an instance: min(slot cap, 2 + bond); a missing bond means the full cap. */
 export function slotsFor(inst: CreatureInstance): number {
   const sp = blueprint(inst.speciesId);
   if (sp.isBoss) return Infinity;
-  const bond = inst.bond ?? 4;
-  return Math.min(sp.slotCap, 2 + bond);
+  const cap = slotCapOf(inst);
+  return inst.bond === undefined ? cap : Math.min(cap, 2 + inst.bond);
 }
 
 /** Effective habit list: the Instinct pinned on top, then the creature's own habits, cut to its slots. */
 export function buildHabits(inst: CreatureInstance): { habits: Habit[]; instinctCount: number } {
-  const sp = blueprint(inst.speciesId);
+  const sp = speciesOf(inst);
   const pinned = sp.instinct ? [sp.instinct] : [];
   const slots = slotsFor(inst);
   const own = inst.habits.slice(0, Math.max(0, slots - pinned.length));
@@ -114,7 +137,7 @@ function familyBonds(instances: CreatureInstance[]): FamilyId[] {
 }
 
 export function makeCombatant(inst: CreatureInstance, side: Side, index: number, bonds: FamilyId[]): CombatantState {
-  const sp = blueprint(inst.speciesId);
+  const sp = speciesOf(inst);
   const s = sp.stats;
   let atk = grow(s.atk, inst.level);
   let mag = grow(s.mag, inst.level);
@@ -123,6 +146,10 @@ export function makeCombatant(inst: CreatureInstance, side: Side, index: number,
   if (sp.temperament === 'stubborn') {
     atk = Math.floor(atk * 1.1);
     mag = Math.floor(mag * 1.1);
+  }
+  if (inst.powerPct !== undefined) {
+    atk = Math.floor((atk * inst.powerPct) / 100);
+    mag = Math.floor((mag * inst.powerPct) / 100);
   }
   if (sp.temperament === 'curious') spd = Math.floor(spd * 1.1);
   if (bonds.includes('golemforged')) def = Math.floor(def * (1 + BOND_NUMBERS.golemforgedDef));

@@ -1,0 +1,45 @@
+// Dev tools and test fixtures: the M2 sandbox (one of each MVP species at
+// level 12) at a rank with most of the Unlock track open, plus small cheats.
+
+import { RANK_XP } from '../data/progression';
+import { TIPS } from '../data/onboarding';
+import { refreshUnlocks } from './den';
+import { addTamerXp } from './progression';
+import { startingParty, startingRoster } from './roster';
+import { initialState, type GameState } from './store';
+
+/** Rank 6 with Novice, Veteran and Heroic cleared: stage 7, party 3, 3×4 grid. */
+export function sandboxState(now = 0): GameState {
+  const base = initialState(now);
+  const roster = startingRoster();
+  return refreshUnlocks({
+    ...base,
+    tamer: { rank: 6, xp: RANK_XP[5], seeds: 0 },
+    roster,
+    party: startingParty(),
+    bossClears: { ironhide_behemoth: ['novice', 'veteran', 'heroic'] },
+    bestiary: Object.fromEntries(roster.map((c) => [c.speciesId, { seen: true, caught: true }])),
+    onboarding: { starter: 'sandbox', tutorialDone: true, tips: Object.keys(TIPS) },
+  });
+}
+
+export function devAddSeeds(st: GameState, n: number): GameState {
+  return { ...st, tamer: { ...st.tamer, seeds: st.tamer.seeds + n } };
+}
+
+/** Jump to the next rank. */
+export function devRankUp(st: GameState): GameState {
+  const need = RANK_XP[st.tamer.rank] ?? null;
+  if (need === null) return st;
+  return refreshUnlocks({ ...st, tamer: addTamerXp(st.tamer, need - st.tamer.xp).tamer });
+}
+
+/** Mark every MVP boss cleared at a difficulty (and below). */
+export function devClear(st: GameState, upTo: 'novice' | 'veteran' | 'heroic' | 'mythic'): GameState {
+  const order = ['novice', 'veteran', 'heroic', 'mythic'] as const;
+  const list = order.slice(0, order.indexOf(upTo) + 1);
+  const bosses = ['ironhide_behemoth', 'broodmother', 'starwyrm_oracle', 'archskull'];
+  const bossClears = { ...st.bossClears };
+  for (const b of bosses) bossClears[b] = [...new Set([...(bossClears[b] ?? []), ...list])];
+  return refreshUnlocks({ ...st, bossClears });
+}

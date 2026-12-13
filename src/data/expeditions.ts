@@ -131,20 +131,24 @@ export type DifficultyDef = {
   heroicMechanics: boolean;
   /** Boss max HP as a % of its base. */
   bossHpPct: number;
+  /** Boss ATK and MAG, % of normal. */
+  bossPowerPct: number;
+  /** Other enemies' ATK and MAG, % of normal (Novice is gentler: no healing yet). */
+  enemyPowerPct: number;
   /** Boss level. The boss is much stronger than its level suggests, so it sits mid-band. */
   bossLevel: number;
   firstClear: string;
 };
 
 export const DIFFICULTIES: DifficultyDef[] = [
-  { id: 'novice', name: 'Novice', partyCap: 2, gridCols: 3, enemies: [1, 2], levels: [1, 8], bossAdds: 0, heroicMechanics: false, bossHpPct: 60, bossLevel: 5, firstClear: 'Unlock stage 2 (Healing)' },
-  { id: 'veteran', name: 'Veteran', partyCap: 3, gridCols: 3, enemies: [2, 3], levels: [8, 15], bossAdds: 0, heroicMechanics: false, bossHpPct: 80, bossLevel: 12, firstClear: 'Party size 3, Unlock stage 3 (Threat)' },
-  { id: 'heroic', name: 'Heroic', partyCap: 4, gridCols: 4, enemies: [3, 4], levels: [15, 23], bossAdds: 2, heroicMechanics: true, bossHpPct: 125, bossLevel: 19, firstClear: 'Party size 4, Unlock stage 7 (Raid mechanics)' },
-  { id: 'mythic', name: 'Mythic', partyCap: 5, gridCols: 4, enemies: [4, 5], levels: [23, 30], bossAdds: 2, heroicMechanics: true, bossHpPct: 150, bossLevel: 27, firstClear: 'Party size 5, compound chips' },
+  { id: 'novice', name: 'Novice', partyCap: 2, gridCols: 3, enemies: [1, 2], levels: [1, 4], bossAdds: 0, heroicMechanics: false, bossHpPct: 35, bossPowerPct: 50, enemyPowerPct: 60, bossLevel: 4, firstClear: 'Unlock stage 2 (Healing)' },
+  { id: 'veteran', name: 'Veteran', partyCap: 3, gridCols: 3, enemies: [2, 3], levels: [8, 15], bossAdds: 0, heroicMechanics: false, bossHpPct: 80, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 12, firstClear: 'Party size 3, Unlock stage 3 (Threat)' },
+  { id: 'heroic', name: 'Heroic', partyCap: 4, gridCols: 4, enemies: [3, 4], levels: [15, 23], bossAdds: 2, heroicMechanics: true, bossHpPct: 125, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 19, firstClear: 'Party size 4, Unlock stage 7 (Raid mechanics)' },
+  { id: 'mythic', name: 'Mythic', partyCap: 5, gridCols: 4, enemies: [4, 5], levels: [23, 30], bossAdds: 2, heroicMechanics: true, bossHpPct: 150, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 27, firstClear: 'Party size 5, compound chips' },
 ];
 
 /** Duo versions cap the party at 2 and scale enemies down. */
-export const DUO = { partyCap: 2, enemyDelta: -1, levelMult: 0.85, bossAddsDelta: -1 };
+export const DUO = { partyCap: 2, enemyDelta: -1, levelMult: 0.85, bossAddsDelta: -1, bossHpMult: 0.35, bossPowerMult: 0.7, powerMult: 0.7 };
 
 export type AffixDef = { id: string; name: string; description: string; rules: BattleRules };
 
