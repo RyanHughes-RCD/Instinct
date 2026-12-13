@@ -20,6 +20,7 @@ import { closeReplay, hasReplay, openReplay, replayScreen } from './screens/repl
 import { denScreen, fmtLeft } from './screens/den';
 import { tamerScreen } from './screens/tamer';
 import { tokenStyle } from './art';
+import { initSound, play as playSfx } from './sound';
 import { actionLabel } from '../game/habitRules';
 import { stageName } from '../game/unlocks';
 
@@ -94,6 +95,10 @@ export function showSummary(nav: Nav, s: ProgressSummary): void {
 }
 
 export function mountApp(root: HTMLElement): void {
+  initSound();
+  root.addEventListener('click', (ev) => {
+    if ((ev.target as Element).closest?.('button')) playSfx('tap');
+  });
   const storage = window.localStorage;
   const loaded = loadGame(storage, Date.now());
   const store = new Store(loaded.state);
@@ -157,7 +162,7 @@ export function mountApp(root: HTMLElement): void {
           render();
         },
       },
-      h('span', { class: 'token-art big', style: tokenStyle(id) }, sp.name[0]),
+      h('span', { class: 'token-art big', style: tokenStyle(id), role: 'img', 'aria-label': sp.name }),
       h('span', {}, h('strong', {}, sp.name), h('span', { class: 'muted small' }, ` · ${subRoleDef(sp.subRole)?.name ?? sp.subRole} · ${sp.element}`),
         h('span', { class: 'small block' }, `Moves: ${sp.moves.map(actionLabel).join(', ')}`)));
     }),
@@ -230,6 +235,9 @@ export function mountApp(root: HTMLElement): void {
       if (fromAway && awayMs >= SUMMARY_AFTER_MS && hasNews(s)) showSummary(nav, s);
       else if (s.hatched.length) toast(s.hatched.map((x) => `${x.name} hatched!`).join(' '));
       else if (s.ranksGained) toast(`Tamer rank ${s.rank}!`);
+      if (s.hatched.length) playSfx('hatch');
+      else if (s.ranksGained) playSfx('levelup');
+      else if (s.eggsFound) playSfx('egg');
       if (hasNews(s)) saver.flush();
     };
     if (due >= OVERLAY_AT) {

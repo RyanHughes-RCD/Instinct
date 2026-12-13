@@ -3,7 +3,8 @@
 
 import { blueprint } from '../data/registry';
 import type { BattleResult, Frame, FrameUnit, LogEvent } from '../sim/battle';
-import { ELEMENT_COLORS } from './art';
+import { ELEMENT_COLORS, spriteImage } from './art';
+import { play as playSfx, type Sfx } from './sound';
 
 const TICKS_PER_SECOND = 8; // at 1×
 const SAME_TICK_STAGGER = 0.35; // ticks between events that share a tick
@@ -11,7 +12,7 @@ const FLOAT_TICKS = 9;
 const SIGNAL_TICKS = 7;
 const STRIKE_TICKS = 2.5;
 
-type UnitInfo = { id: string; speciesId: string; name: string; side: 'player' | 'enemy'; size: { rows: number; cols: number }; color: string; letter: string };
+type UnitInfo = { id: string; speciesId: string; name: string; side: 'player' | 'enemy'; size: { rows: number; cols: number }; color: string; letter: string; img: HTMLImageElement };
 
 const STATUS_TAGS: Record<string, { t: string; c: string }> = {
   guarding: { t: 'G', c: '#9ab7d6' },
@@ -68,6 +69,7 @@ export class BattleView {
       this.units.set(c.id, {
         id: c.id, speciesId: c.speciesId, name: c.name, side: c.side, size: c.size,
         color: ELEMENT_COLORS[sp.element], letter: sp.name[0].toUpperCase(),
+        img: spriteImage(c.speciesId, () => { if (!this.playing) this.draw(); }),
       });
     }
     this.cols = Math.max(result.finalState.cols.player, result.finalState.cols.enemy);
@@ -119,6 +121,7 @@ export class BattleView {
       this.draw();
       if (this.atEnd) {
         this.playing = false;
+        playSfx(this.result?.winner === 'player' ? 'win' : 'lose');
         this.onEnd?.();
         return;
       }
@@ -236,6 +239,10 @@ export class BattleView {
     const idx = this.currentIndex();
     const frame: Frame = this.result.frames![idx + 1];
     if (idx !== this.lastIndex) {
+      if (this.playing && idx > this.lastIndex && idx >= 0) {
+        const sfx = this.sfxFor(idx);
+        if (sfx) playSfx(sfx);
+      }
       this.lastIndex = idx;
       this.onEvent?.(idx, idx >= 0 ? this.result.log[idx] : null);
     }
@@ -246,6 +253,24 @@ export class BattleView {
     this.drawSignals(idx, byId);
     this.drawFloaters(idx, byId);
     this.drawTick();
+  }
+
+  /** The sound for one log event: a faint beats a boss mechanic beats damage, healing, Signals and statuses. */
+  private sfxFor(idx: number): Sfx | null {
+    const r = this.result!;
+    const ev = r.log[idx];
+    const before = new Map(r.frames![idx].units.map((u) => [u.id, u.alive]));
+    if (r.frames![idx + 1].units.some((u) => !u.alive && before.get(u.id))) return 'faint';
+    if (ev.bossMechanic) return 'boss';
+    const dmg = ev.results.reduce((s, x) => s + Math.max(0, -x.hpDelta), 0);
+    if (dmg > 0) {
+      const maxHp = Math.max(...ev.results.map((x) => r.frames![idx].units.find((u) => u.id === x.targetId)?.maxHp ?? 1));
+      return dmg >= maxHp * 0.25 ? 'heavy' : 'hit';
+    }
+    if (ev.results.some((x) => x.hpDelta > 0)) return 'heal';
+    if (ev.signalsEmitted.length) return 'signal';
+    if (ev.results.some((x) => x.statusesAdded.length)) return 'status';
+    return null;
   }
 
   private drawGrids(): void {
@@ -272,6 +297,32 @@ export class BattleView {
     ctx.setLineDash([]);
   }
 
+  /** The sprite, above the HP bar; enemies face left. The acting creature hops. */
+  private drawSprite(info: UnitInfo, x: number, y: number, w: number, hgt: number, alive: boolean, active: boolean): void {
+    const ctx = this.ctx;
+    const area = Math.min(w, hgt * 0.86);
+    const sx = x + (w - area) / 2;
+    const hop = active && alive ? Math.abs(Math.sin(this.clock * 4)) * area * 0.06 : 0;
+    const sy = y + hgt * 0.86 - area - hop;
+    if (!info.img.complete || !info.img.naturalWidth) {
+      ctx.fillStyle = 'rgba(20,24,20,0.85)';
+      ctx.font = `700 ${Math.floor(area * 0.42)}px ui-monospace, Menlo, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(info.letter, x + w / 2, sy + area / 2);
+      return;
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (!alive) ctx.filter = 'grayscale(1)';
+    if (info.side === 'enemy') {
+      ctx.translate(sx + area, sy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(info.img, 0, 0, area, area);
+    } else ctx.drawImage(info.img, sx, sy, area, area);
+    ctx.restore();
+  }
+
   private drawUnit(u: FrameUnit, active: boolean): void {
     const info = this.units.get(u.id)!;
     const ctx = this.ctx;
@@ -282,20 +333,15 @@ export class BattleView {
     const w = r.w - inset * 2;
     const hgt = r.h - inset * 2;
     ctx.globalAlpha = u.alive ? 1 : 0.22;
-    // Body
-    ctx.fillStyle = info.color;
+    // Tile in the element colour
+    ctx.fillStyle = info.color + '33';
     roundRect(ctx, x, y, w, hgt, 10);
     ctx.fill();
     ctx.lineWidth = active ? 3 : 1.5;
-    ctx.strokeStyle = active ? '#ffffff' : 'rgba(0,0,0,0.45)';
+    ctx.strokeStyle = active ? '#ffffff' : info.color + '88';
     ctx.stroke();
     ctx.lineWidth = 1;
-    // Letter
-    ctx.fillStyle = 'rgba(20,24,20,0.85)';
-    ctx.font = `700 ${Math.floor(Math.min(w, hgt) * 0.42)}px ui-monospace, Menlo, monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(info.letter, x + w / 2, y + hgt / 2 - hgt * 0.06);
+    this.drawSprite(info, x, y, w, hgt, u.alive, active);
     if (this.selected === u.id) {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#e8c950';

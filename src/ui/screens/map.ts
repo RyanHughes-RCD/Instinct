@@ -74,7 +74,7 @@ export function mapScreen(nav: Nav): HTMLElement {
     h(
       'p',
       { class: 'hint' },
-      `Levels ${d.levels[0]}–${d.levels[1]} · ${d.enemies[0]}–${d.enemies[1]} enemies · party up to ${d.partyCap}${st.unlocks.partySize < d.partyCap ? ` (you can field ${st.unlocks.partySize})` : ''} · ${d.gridCols}-column grid`,
+      `Levels ${d.levels[0]}–${d.levels[1]} · ${d.enemies[0]}–${d.enemies[1]} enemies · party up to ${d.partyCap}${st.unlocks.partySize < d.partyCap ? ` (you can field ${st.unlocks.partySize})` : ''} · ${d.gridCols}-column grid${d.rules?.doomDamagePct ? ` · Doom deals ${d.rules.doomDamagePct}% HP instead of fainting` : ''}`,
     ),
     h(
       'div',

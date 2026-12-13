@@ -216,3 +216,72 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
   - Each starter reaches party size 3 within 45–120 minutes and owns 8 or more creatures.
   - Over 4 start times × 3 starters, all reach it within 120 minutes and at least 75% own 8 or more.
 - Typical result: 81 minutes. The slowest are 94.5 and 120 minutes, and owned counts run 7–14 (`scripts/progression-sweep.ts`).
+
+## Milestone 6 (polish)
+
+**Sprites**
+- Each species, enemy and boss is drawn in `src/data/sprites.ts` as a pixel map of at most 14×14. `npm run sprites` turns each map into a 32×32 PNG in `public/sprites/`:
+  - EPX doubling rounds the diagonal edges.
+  - The top edge is lit and the underside shaded.
+  - A darker outline in each neighbouring colour goes around the shape.
+- I drew them by hand rather than with an image generator, so the art is ours and lives in the repo as editable text.
+- Species also get a `_shiny` PNG with every palette colour hue-shifted 150°; eye whites and pupils don't change. Shiny creatures show it on their tokens, the creature card and in the Den.
+- Sprites face right and stand on the bottom edge. Flyers (`float`) are centred. On the battle canvas enemies are mirrored to face left, the creature that is acting hops, and fainted creatures turn grey.
+- The battle canvas falls back to the old letter until a sprite image has loaded.
+- The app icons are the Emberwyrm on the app background, made by the same script.
+
+**Sound**
+- Sounds are synthesised with Web Audio, so there are no audio files.
+- Sounds: taps on buttons, hits, heavy hits (25% or more of the target's max HP in one action), heals, Signals, statuses, boss mechanics, faints, win and loss, eggs found, hatches, and rank-ups.
+- A battle plays at most one sound per event, picked by priority: faint, then boss mechanic, then damage, heal, Signal and status. Sounds closer together than 60 ms are dropped, so 4× playback doesn't turn into noise.
+- Scrubbing a replay is silent.
+- Audio starts on the first tap, as mobile browsers require.
+- The on/off switch (Tamer tab → Settings) is a device setting kept in `localStorage` (`instinct-sound`), not in the save. It defaults to on.
+
+**PWA**
+- `manifest.webmanifest` sets standalone display, portrait orientation, the app's dark colours, and 192/512 icons plus a maskable 512.
+- There are iOS meta tags and an `apple-touch-icon`.
+- `sw.js` handles offline play:
+  - Page loads go to the network first, falling back to the cached page, so a new deploy shows on the next visit.
+  - Everything else (hashed scripts, sprites, icons) is served from the cache first.
+- The service worker is registered only in production builds. All paths are relative, so it works under the Pages sub-path.
+
+**Bug fix found while testing in a real browser**
+- The save debouncer called `setTimeout` as one of its own methods, which throws "Illegal invocation" in browsers on the first state change. It is now wrapped. Earlier browser checks used a fake clock, which hid it.
+- A regression test fakes a browser-strict timer.
+
+**Balance pass**
+- How it's measured: `tests/balanceKit.ts` plays whole expeditions with the team DESIGN.md recommends for each enemy type.
+  - It uses only the habit pieces a player has when first reaching the difficulty: stage 1 for Novice, 2 for Veteran, 5 for Heroic and 8 for Mythic.
+  - Creatures have full Bond and are evolved from level 15.
+  - Damage dealers focus the boss once "The boss" target is unlocked.
+  - Novice uses the real starting pairs (Cragling plus each starter), averaged.
+- Targets (`tests/balance.test.ts`):
+  - At every difficulty, the average clear rate at the bottom of the band is at most 60%, and lower than at the top.
+  - At the top of the band every type clears at least 60% of runs, or 25% at Novice with the starting pair.
+  - Boss answers decide the fight: with every unlock, the Heroic Archskull falls in 75% or more of runs with Cleanse and in 25% or fewer without it. The same holds for the Mythic Starwyrm Oracle with Interrupt.
+- The full table is `npm run balance`.
+- What I changed and why:
+  - **Spawns fill one row only.** A spawn now places its creatures in free cells of its row and never spills into other rows, so "a full row of 3 Broodlings" means at most 3. Before, adds filled the whole grid and almost every spawner boss fight timed out (300 ticks, a loss) with the party at full HP.
+  - **Spawned adds share the spawner's power scaling,** so a Novice boss calls Novice-strength adds.
+  - **%-of-max-HP hits** (Cataclysm) now scale with the attacker's power %, like other damage.
+  - **Novice Doom doesn't kill.** When it runs out on your creature it takes 50% of max HP instead (a new `doomDamagePct` battle rule, shown on the Map). Cleanse doesn't unlock until stage 4, so lethal Doom made Novice Undead a coin toss on which starter got hit.
+  - **Warding Golems no longer appear at Novice** (`notAt` on encounter entries). A starting pair couldn't break its shields and timed out.
+  - **Difficulty numbers:**
+
+    | Difficulty | Change |
+    | --- | --- |
+    | Novice | Boss HP 35% → 30%, enemy power 60% → 50% |
+    | Veteran | Boss HP 80% → 65% |
+    | Heroic | Boss HP 125% → 140%, boss power 105%, enemy power 110% |
+    | Mythic | Boss HP 150% → 240%, boss power 120%, enemy power 130% |
+
+    Before these changes, Mythic was easier than Heroic for most types.
+  - **Bosses:**
+    - Broodmother HP 200 → 230 and Starwyrm Oracle 200 → 230; both were trivial at Heroic and Mythic once spawns were capped.
+    - Archskull 320 → 210; it timed out at every level.
+    - The Brutes boss gets a ×1.25 HP multiplier (`bossHpMult`), so the Veteran Behemoth keeps the same HP and still needs the tank swap (the M4 acceptance test). The M1 Behemoth scenario uses its base HP and is unchanged.
+- Known soft spots, left for playtesting:
+  - Veteran is a cliff. Mid-band clear rates are low (0–42%), but every type clears at level 15, where evolution gives +20%.
+  - Heroic Swarm and Mythic Arcanists are easy for the ideal team; real teams will be less tuned.
+  - Novice Arcanists and Undead are the hardest first runs (31–33% at level 6), as DESIGN.md intends ("Supports without Cleanse unlocked struggle"). The Novice clear needed for progression comes from Brutes or Swarm.

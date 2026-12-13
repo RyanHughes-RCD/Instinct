@@ -23,7 +23,7 @@ function token(c: OwnedCreature, extra = ''): HTMLElement {
   return h(
     'div',
     { class: `token ${extra}`, dataset: { uid: c.uid }, 'aria-label': `${name}, level ${c.level}, ${sp.subRole}` },
-    h('span', { class: 'token-art', style: tokenStyle(c.speciesId) }, sp.name[0]),
+    h('span', { class: 'token-art', style: tokenStyle(c.speciesId, c.shiny) }),
     h('span', { class: 'token-name' }, `${name} ${c.level}`),
     h('span', { class: 'token-role', title: sp.role }, ROLE_ICONS[sp.role]),
   );

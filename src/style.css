@@ -80,8 +80,8 @@ pre.log { background: #111612; border-radius: var(--radius); padding: 10px; font
 .cell.drop-over, .den-strip.drop-over { border-color: var(--accent); border-style: solid; background: rgba(143,196,106,0.18); }
 .lock { font-size: 14px; opacity: 0.7; }
 .token { width: 100%; height: 100%; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; touch-action: none; user-select: none; cursor: grab; position: relative; }
-.token-art { width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font: 700 17px ui-monospace, Menlo, monospace; color: #141914; image-rendering: pixelated; }
-.token-art.big { width: 44px; height: 44px; font-size: 22px; }
+.token-art { width: 34px; height: 34px; border-radius: 8px; display: inline-block; flex: none; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; }
+.token-art.big { width: 48px; height: 48px; }
 .token-name { font-size: 10px; line-height: 1.1; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .token-role { position: absolute; top: 3px; right: 5px; font-size: 11px; }
 .token.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
@@ -284,7 +284,7 @@ button.danger { border-color: rgba(224,122,95,0.6); color: #f0b0a0; }
 .coach { background: #2d2a22; border: 1px solid #6b5a3a; border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
 .coach p { margin: 4px 0 0; }
 .coach .controls { margin: 8px 0 0; }
-.starter-card { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 72px; margin: 8px 0; padding: 10px 12px; }
+.starter-card { display: flex; gap: 12px; align-items: center; justify-content: flex-start; text-align: left; width: 100%; min-height: 72px; margin: 8px 0; padding: 10px 12px; }
 .rank-head, .stat-row, .station-head { display: flex; align-items: center; gap: 8px; }
 .rank-head .muted, .stat-row .muted { margin-left: auto; }
 .station-head .small-btn { margin-left: auto; }
@@ -298,7 +298,7 @@ button.danger { border-color: rgba(224,122,95,0.6); color: #f0b0a0; }
 .station p { margin: 4px 0 8px; }
 .minis { display: flex; flex-wrap: wrap; gap: 6px; }
 .mini { min-height: 44px; padding: 0 8px 0 4px; gap: 6px; }
-.mini .token-art { width: 28px; height: 28px; font-size: 14px; }
+.mini .token-art { width: 28px; height: 28px; }
 .mini.add { color: var(--accent); border-style: dashed; padding: 0 12px; }
 .eggs, .trips, .collection { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .egg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--panel-2); border-radius: 10px; padding: 6px 8px; }
@@ -325,8 +325,8 @@ button.danger { border-color: rgba(224,122,95,0.6); color: #f0b0a0; }
 .den-fire { position: absolute; left: 47%; bottom: 10px; font-size: 22px; animation: flicker 1.4s infinite alternate; }
 .den-nest { position: absolute; right: 8px; bottom: 8px; font-size: 22px; }
 .wanderer {
-  position: absolute; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 8px;
-  font: 700 15px ui-monospace, Menlo, monospace; color: #141914; border: none;
+  position: absolute; width: 40px; height: 40px; min-height: 0; padding: 0; border: none;
+  background: transparent center / 100% 100% no-repeat; image-rendering: pixelated;
   animation: wander ease-in-out infinite alternate;
 }
 .wanderer.t-stubborn { animation-name: shove; }

@@ -62,6 +62,8 @@ export type CombatantState = {
   heard: { signal: SignalId; senderId: string }[];
   /** Has used its revive_once mechanic. */
   revived: boolean;
+  /** ATK and MAG scaling it was made with; creatures it spawns get the same. */
+  powerPct?: number;
 };
 
 export type BattleState = {
@@ -170,6 +172,7 @@ export function makeCombatant(inst: CreatureInstance, side: Side, index: number,
     mind: sp.mind,
     isBoss: !!sp.isBoss,
     mechanics: [...(sp.mechanics ?? []), ...(inst.extraMechanics ?? [])].map((m) => ({ ...m })) as BossMechanic[],
+    ...(inst.powerPct !== undefined ? { powerPct: inst.powerPct } : {}),
     size: sp.size ? { ...sp.size } : { rows: 1, cols: 1 },
     cell: { ...inst.cell },
     moves: [...sp.moves],

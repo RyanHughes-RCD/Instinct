@@ -58,7 +58,7 @@ export function openCreatureCard(nav: Nav, uid: string): void {
 
     body.replaceChildren(...nodes(
       h('div', { class: 'card-top' },
-        h('span', { class: 'token-art big', style: tokenStyle(c.speciesId) }, sp.name[0]),
+        h('span', { class: 'token-art big', style: tokenStyle(c.speciesId, c.shiny), role: 'img', 'aria-label': sp.name }),
         h('div', {},
           h('strong', {}, `${displayName(c)}${c.shiny ? ' ✦' : ''}`),
           h('div', { class: 'muted small' }, `${ROLE_ICONS[sp.role]} ${subRoleDef(sp.subRole)?.name ?? sp.subRole} · ${fam?.name ?? sp.family} · ${sp.element} · ${sp.rarity}`),

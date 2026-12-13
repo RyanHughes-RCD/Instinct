@@ -184,7 +184,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   const kind: EncounterKind = slot === EXPEDITION.restSlot ? 'rest' : slot === EXPEDITION.bossSlot ? 'boss' : 'fight';
   const seed = hash(e.seed, index);
   const affix = affixOf(e);
-  const rules = affix ? { ...affix.rules } : {};
+  const rules: BattleRules = { ...difficulty(e.difficulty).rules, ...affix?.rules };
   if (kind === 'rest') return { index, run, slot, kind, seed, enemies: [], rules };
   const scripted = e.tutorial ? tutorialEnemies(index) : null;
   if (scripted) return { index, run, slot, kind, seed, enemies: scripted, rules };
@@ -210,7 +210,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   let level: number;
   if (kind === 'boss') {
     const boss = blueprint(t.bossId);
-    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, Math.round(d.bossHpPct * (e.duo ? DUO.bossHpMult : 1)), Math.round(d.bossPowerPct * (e.duo ? DUO.bossPowerMult : 1)));
+    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, Math.round(d.bossHpPct * (t.bossHpMult ?? 1) * (e.duo ? DUO.bossHpMult : 1)), Math.round(d.bossPowerPct * (e.duo ? DUO.bossPowerMult : 1)));
     level = scale(d.levels[1]); // adds come at the top of the band
     count = Math.max(0, d.bossAdds + (e.duo ? DUO.bossAddsDelta : 0));
   } else {
@@ -219,11 +219,12 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
     count = Math.max(1, rangeInt(r, d.enemies[0], d.enemies[1]) + (e.duo ? DUO.enemyDelta : 0));
   }
   const heavyMax = t.heavyMax === undefined ? Infinity : kind === 'boss' ? 0 : t.heavyMax;
+  const table = t.table.filter((x) => !x.notAt?.includes(d.id));
   const picks: EncounterEntry[] = [];
   for (let i = 0; i < count; i++) {
     const heavy = picks.filter((p) => p.heavy).length;
-    const pool = heavy >= heavyMax ? t.table.filter((x) => !x.heavy) : t.table;
-    picks.push(pickWeighted(r, pool.length ? pool : t.table));
+    const pool = heavy >= heavyMax ? table.filter((x) => !x.heavy) : table;
+    picks.push(pickWeighted(r, pool.length ? pool : table));
   }
   const cells = placeAll(r, picks, d.gridCols, enemies);
   cells.forEach((cell, i) => add(picks[i].speciesId, level, cell, undefined, undefined, Math.round(d.enemyPowerPct * (e.duo ? DUO.powerMult : 1))));

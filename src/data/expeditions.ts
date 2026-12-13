@@ -6,7 +6,11 @@ import type { BattleRules, Cell } from './types';
 export type EnemyTypeId = 'brutes' | 'swarm' | 'arcanists' | 'undead' | 'constructs' | 'tricksters';
 export type DifficultyId = 'novice' | 'veteran' | 'heroic' | 'mythic';
 
-export type EncounterEntry = { speciesId: string; weight: number; place: 'front' | 'back'; heavy?: boolean };
+export type EncounterEntry = {
+  speciesId: string; weight: number; place: 'front' | 'back'; heavy?: boolean;
+  /** Difficulties where it never appears (e.g. stalling healers against a Novice pair). */
+  notAt?: DifficultyId[];
+};
 
 export type EnemyTypeDef = {
   id: EnemyTypeId;
@@ -27,6 +31,8 @@ export type EnemyTypeDef = {
   heavyMax?: number;
   /** Part of the MVP map. Others exist in data only. */
   mvp: boolean;
+  /** Multiplies the difficulty's boss HP for this type's boss (balance). */
+  bossHpMult?: number;
 };
 
 export const ENEMY_TYPES: EnemyTypeDef[] = [
@@ -35,7 +41,7 @@ export const ENEMY_TYPES: EnemyTypeDef[] = [
     does: '1–2 heavy hitters per fight; their hits stack Sunder',
     rewards: 'Two tanks, taunt swaps, healers',
     recommended: '2 tanks + healer',
-    bossId: 'ironhide_behemoth', bossCell: { row: 0, col: 0 }, heavyMax: 2,
+    bossId: 'ironhide_behemoth', bossCell: { row: 0, col: 0 }, heavyMax: 2, bossHpMult: 1.25,
     bossMechanic: 'Each hit adds a Sunder stack (+15% damage taken) to its target',
     bossAnswer: 'Both tanks: Another ally has 3+ Sunder → The boss → Taunt',
     heroicMechanic: 'Also Silences your whole party on its 6th turn',
@@ -72,7 +78,7 @@ export const ENEMY_TYPES: EnemyTypeDef[] = [
     bossAnswer: 'An enemy is Charging → Charging enemy → Interrupt',
     heroicMechanic: 'Also puts Doom on your lowest-HP creature every 5 turns',
     table: [
-      { speciesId: 'warding_golem', weight: 2, place: 'front' },
+      { speciesId: 'warding_golem', weight: 2, place: 'front', notAt: ['novice'] },
       { speciesId: 'star_acolyte', weight: 3, place: 'back' },
       { speciesId: 'rune_owl', weight: 3, place: 'back' },
       { speciesId: 'void_moth', weight: 2, place: 'back' },
@@ -138,13 +144,15 @@ export type DifficultyDef = {
   /** Boss level. The boss is much stronger than its level suggests, so it sits mid-band. */
   bossLevel: number;
   firstClear: string;
+  /** Battle rules for every fight at this difficulty (merged with the Mythic affix). */
+  rules?: BattleRules;
 };
 
 export const DIFFICULTIES: DifficultyDef[] = [
-  { id: 'novice', name: 'Novice', partyCap: 2, gridCols: 3, enemies: [1, 2], levels: [1, 4], bossAdds: 0, heroicMechanics: false, bossHpPct: 35, bossPowerPct: 50, enemyPowerPct: 60, bossLevel: 4, firstClear: 'Unlock stage 2 (Healing)' },
-  { id: 'veteran', name: 'Veteran', partyCap: 3, gridCols: 3, enemies: [2, 3], levels: [8, 15], bossAdds: 0, heroicMechanics: false, bossHpPct: 80, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 12, firstClear: 'Party size 3, Unlock stage 3 (Threat)' },
-  { id: 'heroic', name: 'Heroic', partyCap: 4, gridCols: 4, enemies: [3, 4], levels: [15, 23], bossAdds: 2, heroicMechanics: true, bossHpPct: 125, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 19, firstClear: 'Party size 4, Unlock stage 7 (Raid mechanics)' },
-  { id: 'mythic', name: 'Mythic', partyCap: 5, gridCols: 4, enemies: [4, 5], levels: [23, 30], bossAdds: 2, heroicMechanics: true, bossHpPct: 150, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 27, firstClear: 'Party size 5, compound chips' },
+  { id: 'novice', name: 'Novice', partyCap: 2, gridCols: 3, enemies: [1, 2], levels: [1, 4], bossAdds: 0, heroicMechanics: false, bossHpPct: 30, bossPowerPct: 50, enemyPowerPct: 50, bossLevel: 4, firstClear: 'Unlock stage 2 (Healing)', rules: { doomDamagePct: 50 } },
+  { id: 'veteran', name: 'Veteran', partyCap: 3, gridCols: 3, enemies: [2, 3], levels: [8, 15], bossAdds: 0, heroicMechanics: false, bossHpPct: 65, bossPowerPct: 100, enemyPowerPct: 100, bossLevel: 12, firstClear: 'Party size 3, Unlock stage 3 (Threat)' },
+  { id: 'heroic', name: 'Heroic', partyCap: 4, gridCols: 4, enemies: [3, 4], levels: [15, 23], bossAdds: 2, heroicMechanics: true, bossHpPct: 140, bossPowerPct: 105, enemyPowerPct: 110, bossLevel: 19, firstClear: 'Party size 4, Unlock stage 7 (Raid mechanics)' },
+  { id: 'mythic', name: 'Mythic', partyCap: 5, gridCols: 4, enemies: [4, 5], levels: [23, 30], bossAdds: 2, heroicMechanics: true, bossHpPct: 240, bossPowerPct: 120, enemyPowerPct: 130, bossLevel: 27, firstClear: 'Party size 5, compound chips' },
 ];
 
 /** Duo versions cap the party at 2 and scale enemies down. */
