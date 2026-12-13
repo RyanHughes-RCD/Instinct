@@ -1,5 +1,5 @@
 // Sprites and element colours. Sprite PNGs live in public/sprites/ and are
-// generated from src/data/sprites.ts by `npm run sprites`.
+// generated from the PixelLab art in art/sprites/ by `npm run sprites`.
 
 import { blueprint } from '../data/registry';
 import { SPECIES } from '../data/species';

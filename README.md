@@ -11,7 +11,7 @@ npm test           # Vitest: determinism, budget, habits, grid, sim rules, exped
 npm run progression -- mantiss   # what the progression bot does in its first hours (starter optional)
 npm run behemoth   # headless Behemoth fight; add --log for the full log, or a seed
 npm run balance    # clear rates for every difficulty and enemy type (add a run count)
-npm run sprites    # rebuild public/sprites/*.png and the app icons from src/data/sprites.ts
+npm run sprites    # rebuild public/sprites/*.png (plus shiny variants) and the app icons from art/sprites/
 npm run build      # typecheck + production build to dist/
 ```
 
@@ -26,7 +26,8 @@ The game saves to `localStorage` (`instinct-save`, version 2; version 1 saves fr
 - `src/data/` — all content (species, moves, roles, families, bosses, enemies, expeditions, conditions, targets, unlocks, progression, evolutions, the Den, wild eggs, onboarding).
 - `src/sim/` — the pure, deterministic battle simulator (no DOM, no `Math.random`).
 - `src/game/` — game rules outside battle: expeditions, the time-ordered advance loop (encounters, hatches, scouting, Bond Hearth), progression (rank, unlocks, XP, Bond, evolution), the Den, eggs and Wild Habits, onboarding, replay and re-sim, saving, habit validation, party placement, store.
-- `src/ui/` — battle canvas, sprite generator, sound effects, screens (starter pick, Expedition, Map, Party, Den, Habit Editor, Replay, Tamer), the creature card and other components.
+- `src/ui/` — battle canvas, sound effects, screens (starter pick, Expedition, Map, Party, Den, Habit Editor, Replay, Tamer), the creature card and other components.
 - `src/debug/` — the M1 sim debug page (`#debug`).
+- `art/sprites/` — the PixelLab-generated originals for every creature, enemy and boss.
 - `public/` — sprite PNGs, app icons, the web manifest and the service worker.
 - `tests/` — Vitest suites, plus `progressionBot.ts` (a bot that plays a fresh save; the M5 acceptance test) and `balanceKit.ts` (whole expeditions at every difficulty; the M6 balance test).

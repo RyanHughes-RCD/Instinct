@@ -220,15 +220,16 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
 ## Milestone 6 (polish)
 
 **Sprites**
-- Each species, enemy and boss is drawn in `src/data/sprites.ts` as a pixel map of at most 14×14. `npm run sprites` turns each map into a 32×32 PNG in `public/sprites/`:
-  - EPX doubling rounds the diagonal edges.
-  - The top edge is lit and the underside shaded.
-  - A darker outline in each neighbouring colour goes around the shape.
-- I drew them by hand rather than with an image generator, so the art is ours and lives in the repo as editable text.
-- Species also get a `_shiny` PNG with every palette colour hue-shifted 150°; eye whites and pupils don't change. Shiny creatures show it on their tokens, the creature card and in the Den.
-- Sprites face right and stand on the bottom edge. Flyers (`float`) are centred. On the battle canvas enemies are mirrored to face left, the creature that is acting hops, and fainted creatures turn grey.
+- Every species, enemy and boss is a 32×32 image generated with PixelLab (`create_image_pixflux`). The originals are kept in `art/sprites/<id>.png`.
+  - Same settings for all 41, so the set looks consistent: side view facing east, transparent background, single-colour black outline, medium shading, medium detail, seed 4242.
+  - The prompt is "<Name>: <short look>, cute monster for a creature-collecting game" ("boss monster" for bosses). The look follows the colours and shapes of the earlier hand-drawn maps, so element colours still read the same.
+  - PixelLab's download host is blocked by this environment's network proxy, so the PNGs were taken from the MCP `get_image` result rather than downloaded.
+- `npm run sprites` copies the art into `public/sprites/`, makes each species' `_shiny` PNG by rotating every pixel's hue 150° (alpha unchanged), and builds the app icons. To replace a sprite, drop a new 32×32 RGBA PNG into `art/sprites/` and rerun it.
+- This replaces the first M6 pass, where I hand-drew 14×14 pixel maps in `src/data/sprites.ts` and upscaled them. Those maps and their renderer are removed.
+- Shiny creatures show it on their tokens, the creature card and in the Den.
+- Sprites face right. On the battle canvas enemies are mirrored to face left, the creature that is acting hops, and fainted creatures turn grey.
 - The battle canvas falls back to the old letter until a sprite image has loaded.
-- The app icons are the Emberwyrm on the app background, made by the same script.
+- The app icons are the PixelLab Emberwyrm on the app background, made by the same script.
 
 **Sound**
 - Sounds are synthesised with Web Audio, so there are no audio files.
