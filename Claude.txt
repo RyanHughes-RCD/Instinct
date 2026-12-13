@@ -1,0 +1,8 @@
+# Instinct — build rules
+- DESIGN.md is the source of truth. Read the relevant section before changing a system.
+- Build one milestone at a time, in order. Stop at the end of each milestone and summarize what to playtest.
+- src/sim/ must stay pure and deterministic: no DOM, no Math.random(), no Date.now(). Use sim/rng.ts.
+- All game content lives in src/data/. Never hard-code species, moves or bosses in logic.
+- Run `npm test` before finishing any task. Keep the determinism and budget tests passing.
+- Mobile first: test layouts at 390×844.
+- If the design is ambiguous, pick the simplest option and note it in DECISIONS.md.
