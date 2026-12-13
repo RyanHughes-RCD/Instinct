@@ -20,7 +20,7 @@ The game saves to `localStorage` (`instinct-save`). Export/import is on the Tame
 
 - `src/data/` — all content (species, moves, roles, families, bosses, enemies, expeditions, conditions, targets, unlocks).
 - `src/sim/` — the pure, deterministic battle simulator (no DOM, no `Math.random`).
-- `src/game/` — game rules outside battle: expeditions and offline catch-up, saving, unlock stub, habit validation, party placement, store.
-- `src/ui/` — battle canvas, screens (Expedition, Map, Party, Habit Editor, Tamer) and components.
+- `src/game/` — game rules outside battle: expeditions and offline catch-up, replay and re-sim, saving, unlock stub, habit validation, party placement, store.
+- `src/ui/` — battle canvas, screens (Expedition, Map, Party, Habit Editor, Replay, Tamer) and components.
 - `src/debug/` — the M1 sim debug page (`#debug`).
 - `tests/` — Vitest suites.

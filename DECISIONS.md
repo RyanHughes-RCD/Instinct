@@ -123,3 +123,24 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
 - Migrations: `MIGRATIONS[n]` turns version n into n+1. Saves from a newer version are refused with a message. A save that fails validation is kept under `instinct-save-broken` and a new game starts.
 - Export/import is base64 of the UTF-8 JSON. Import asks before replacing the current game.
 - The two-device check is a test: export mid-run, import into two stores, tick one every 3 minutes and the other once, and compare.
+
+## Milestone 4 (replay and re-sim)
+
+**What can be replayed**
+- The fight that wiped an expedition (from the wipe card or the "While you were away" summary), the encounter in progress (the live view's **Debug** button), and practice fights (**Open replay**). Older expedition fights can't be replayed: the run doesn't keep each fight's starting HP, only the wipe's (`wipeHp`) and the current HP.
+- A replay re-runs the fight from its source (party, enemies, seed, rules) with frames; nothing extra is saved. Replays and drafts are not saved: closing the replay drops unapplied edits.
+
+**Replay screen**
+- It opens on the first faint on the player's side, with that creature selected and its "Why?" list open. That is the usual first question after a wipe.
+- Timeline: a slider over the events, with red (faint), blue (Signal) and purple (boss mechanic) ticks above it, and the same markers as tappable chips below (the ticks are too small to tap on a phone). Only boss mechanics that fire at the start of the boss's turn (spawns, Doom, Silence, Exposed, habit swaps) are marked; on-hit effects like the Behemoth's Sunder are not, because they would mark every hit.
+- A faint is when a creature stays down. Undead that rise again aren't marked until their final faint.
+- Selecting a creature (tap it on the board or its chip) shows its habit list as of its **latest turn at or before** the point on screen: ✓ the habit that fired, ✗ the habits checked before it with the sim's reason, · habits never reached. Switched-off habits are shown as "(off)". Enemies and bosses can be inspected too, but only party creatures can be edited.
+- "Why?" lists the last 3 actions that damaged the creature up to its faint, oldest first. Tapping one jumps there.
+
+**Re-sim**
+- **Re-sim from here** restarts from the latest 25-tick snapshot *before* the event on screen and runs to the end with the edited habits, the same seed and the restored RNG state. The button says which tick ("Re-sim from tick 50"). At the start of the fight it re-sims the whole fight.
+- Events before that snapshot are kept from the run being viewed. Each part of the log is described with the habits that produced it.
+- Re-sims branch from the run on screen: re-simming while viewing a re-sim builds on it. The comparison is always **Original** vs the latest re-sim; tap either to view it.
+- Edited habits go through the same check as a real fight (habits that can't fire at the creature's cell are switched off).
+- Edits are a draft per creature, made in a bottom sheet with the normal Habit Editor (now a shared component), so the replay stays on screen. **Apply edited habits to team** copies the drafts to the roster in one tap. A running expedition keeps its snapshot, so applied habits take effect on the next run ("Try again").
+- Acceptance check (a test): with a party without the tank swap, the Veteran Behemoth wipes on every seed tried. In every seed where both tanks reached the boss, adding "Another ally has 3+ Sunder → The boss → Taunt" to both tanks in the replay and re-simming wins. Seeds where a tank fainted earlier in the run can't be fixed at the boss alone.

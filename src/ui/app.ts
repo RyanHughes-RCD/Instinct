@@ -1,7 +1,7 @@
 // App shell: bottom tab bar, current screen, the Habit Editor overlay, saving,
 // and the 1-second expedition clock with offline catch-up.
 
-import { MAX_OFFLINE_ENCOUNTERS, dueCount, encounterLabel, isOver } from '../game/expedition';
+import { MAX_OFFLINE_ENCOUNTERS, dueCount, encounterLabel, expeditionReplay, isOver } from '../game/expedition';
 import { Saver, loadGame } from '../game/persistence';
 import { Store, type ProgressSummary } from '../game/store';
 import { openSheet } from './components/sheet';
@@ -11,6 +11,7 @@ import { expeditionScreen, runFight } from './screens/expedition';
 import { habitEditorScreen } from './screens/habitEditor';
 import { mapScreen } from './screens/map';
 import { partyScreen } from './screens/party';
+import { closeReplay, hasReplay, openReplay, replayScreen } from './screens/replay';
 import { placeholderScreen, tamerScreen } from './screens/tamer';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -51,7 +52,20 @@ export function showSummary(nav: Nav, s: ProgressSummary): void {
       s.completed && h('li', { class: 'win' }, 'Run complete'),
       s.capped && h('li', { class: 'muted' }, `Offline progress is capped at 8 hours (${MAX_OFFLINE_ENCOUNTERS} encounters).`),
     ),
-    h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: () => { close(); nav.go('expedition'); } }, s.wiped ? 'See the wipe' : 'Watch')),
+    h(
+      'div',
+      { class: 'controls' },
+      s.wiped && e && h('button', {
+        class: 'primary',
+        onclick: () => {
+          close();
+          const src = expeditionReplay(e, 'wipe');
+          if (src) nav.replay(src);
+          else nav.go('expedition');
+        },
+      }, 'View replay'),
+      h('button', { class: s.wiped ? '' : 'primary', onclick: () => { close(); nav.go('expedition'); } }, s.wiped ? 'Expedition' : 'Watch'),
+    ),
   );
   const close = openSheet(`While you were away · ${fmtAway(s.awayMs)}`, body);
 }
@@ -74,6 +88,20 @@ export function mountApp(root: HTMLElement): void {
     go(t) {
       tab = t;
       editing = null;
+      closeReplay();
+      render();
+    },
+    replay(src) {
+      editing = null;
+      openReplay(src);
+      render();
+      window.scrollTo(0, 0);
+    },
+    closeReplay() {
+      closeReplay();
+      render();
+    },
+    rerender() {
       render();
     },
     edit(uid) {
@@ -93,7 +121,8 @@ export function mountApp(root: HTMLElement): void {
   const render = () => {
     const y = editing ? null : window.scrollY;
     let screen: HTMLElement;
-    if (editing) screen = habitEditorScreen(nav, editing);
+    if (hasReplay()) screen = replayScreen(nav);
+    else if (editing) screen = habitEditorScreen(nav, editing);
     else if (tab === 'expedition') screen = expeditionScreen(nav);
     else if (tab === 'party') screen = partyScreen(nav);
     else if (tab === 'tamer') screen = tamerScreen(nav);
@@ -105,7 +134,7 @@ export function mountApp(root: HTMLElement): void {
       ...TABS.map((t) =>
         h(
           'button',
-          { class: 'tab', 'aria-current': t.id === tab && !editing ? 'page' : undefined, onclick: () => nav.go(t.id) },
+          { class: 'tab', 'aria-current': t.id === tab && !editing && !hasReplay() ? 'page' : undefined, onclick: () => nav.go(t.id) },
           h('span', { class: 'tab-icon', 'aria-hidden': 'true' }, t.icon),
           h('span', { class: 'tab-label' }, t.label),
         ),

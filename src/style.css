@@ -226,3 +226,50 @@ button[aria-disabled='true'] { opacity: 0.55; }
 .clears { list-style: none; margin: 0; display: grid; gap: 4px; }
 .clears li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; padding: 6px 0; }
 .save-text { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, Menlo, monospace; background: #141914; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; word-break: break-all; }
+
+/* ---------- M4: replay and re-sim */
+.replay .battle-canvas { height: min(40vh, 96vw); }
+.replay .screen-head h1 { margin: 0; }
+.replay .screen-head > span:last-child { margin-left: auto; font-size: 13px; text-align: right; }
+.timeline { position: relative; margin: 8px 2px 0; }
+.scrub { width: 100%; height: 36px; margin: 0; accent-color: var(--warn); background: transparent; }
+.marks { position: absolute; left: 8px; right: 8px; top: 2px; height: 8px; pointer-events: none; }
+.marks span { position: absolute; width: 3px; height: 9px; margin-left: -1px; border-radius: 2px; }
+.mark-faint { background: var(--bad); }
+.mark-signal { background: #5aa0f0; }
+.mark-boss { background: #b07ae0; }
+.transport { margin: 4px 0; }
+.chips.markers { margin: 8px 0; }
+.chip.marker { font-size: 12px; min-height: 36px; }
+.chip.marker.faint { border-color: var(--bad); color: #f0b0a0; }
+.chip.marker.signal { border-color: #5aa0f0; color: #a8ccf5; }
+.chip.marker.boss { border-color: #b07ae0; color: #d4b8f0; }
+.chips.who { margin: 8px 0; }
+.chip.enemy { color: #f0c0b0; }
+.creature-panel { background: var(--panel); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.turn-line { margin: 4px 0 6px; }
+button.link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; padding: 6px 2px; }
+.habit-rows { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.habit-row { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 6px 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid transparent; }
+.habit-row .mark { font-weight: 800; text-align: center; }
+.habit-row.fired { border-color: var(--accent); background: #34482c; }
+.habit-row.fired .mark { color: var(--accent); }
+.habit-row.skipped .mark { color: var(--bad); }
+.habit-row.unchecked { opacity: 0.55; }
+.habit-row.off { opacity: 0.45; }
+.reason { font-family: ui-monospace, Menlo, monospace; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.why { margin-top: 6px; }
+.why-list { padding-left: 18px; margin: 0; display: grid; gap: 4px; }
+.why-item { all: unset; display: block; cursor: pointer; font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--text); padding: 6px 4px; border-radius: 6px; }
+.why-item:hover, .why-item:focus-visible { background: var(--panel-2); }
+.compare { display: grid; gap: 8px; margin-bottom: 10px; }
+.compare-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.compare-cell { display: grid; gap: 2px; min-height: 60px; padding: 8px 10px; text-align: left; justify-items: start; }
+.compare-cell.won strong { color: var(--accent); }
+.compare-cell.lost strong { color: var(--bad); }
+.compare-cell[aria-pressed='true'] { border-color: var(--warn); background: var(--panel-2); }
+.resim-bar { position: sticky; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 8px); display: flex; margin-top: 8px; }
+.resim-bar button { flex: 1; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); }
+.replay-edit .habit-list { margin-top: 0; }
+.screen.replay { padding-bottom: 72px; }

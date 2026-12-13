@@ -12,6 +12,7 @@ import { runBattle, type BattleResult } from '../sim/battle';
 import { isCellFree } from '../sim/grid';
 import { hash, nextFloat, type RngState } from '../sim/rng';
 import { grow } from '../sim/state';
+import type { ReplaySource } from './replay';
 
 export type EncounterKind = 'fight' | 'rest' | 'boss';
 
@@ -228,6 +229,26 @@ export function wipeBattle(e: ExpeditionState): { plan: EncounterPlan; result: B
   if (e.wipedOn === undefined || !e.wipeHp) return null;
   const plan = planEncounter(e, e.wipedOn);
   return { plan, result: battleFor({ ...e, hp: e.wipeHp }, plan, true) };
+}
+
+/**
+ * A replay source for the fight that wiped the party, or for the encounter in
+ * progress. Other past fights aren't replayable: their starting HP isn't kept.
+ */
+export function expeditionReplay(e: ExpeditionState, which: 'wipe' | 'current'): ReplaySource | null {
+  const index = which === 'wipe' ? e.wipedOn : isOver(e) ? undefined : e.resolved;
+  const hp = which === 'wipe' ? e.wipeHp : e.hp;
+  if (index === undefined || !hp) return null;
+  const plan = planEncounter(e, index);
+  if (plan.kind === 'rest') return null;
+  const t = enemyType(e.type);
+  return {
+    title: `${t.name} · ${difficulty(e.difficulty).name} · ${encounterLabel(index)}`,
+    party: currentParty({ ...e, hp }),
+    enemies: plan.enemies,
+    seed: plan.seed,
+    rules: plan.rules,
+  };
 }
 
 /** Run and slot labels for an encounter index, e.g. "Run 2 · encounter 6/9". */

@@ -2,6 +2,7 @@
 // fights (pick one, run it with the current party and watch it).
 
 import { PRACTICE_FIGHTS } from '../../data/practice';
+import type { ReplaySource } from '../../game/replay';
 import { toInstances } from '../../game/party';
 import { runBattle, type BattleResult } from '../../sim/battle';
 import { formatBattle, formatEvent } from '../../sim/logFormat';
@@ -13,7 +14,7 @@ import { liveScreen } from './live';
 type Outcome = { verdict: string; won: boolean; ticks: number };
 
 const view = new BattleView();
-let current: { fightId: string; result: BattleResult } | null = null;
+let current: { fightId: string; result: BattleResult; src: ReplaySource } | null = null;
 let shown = false; // has the current result finished playing (or been skipped)?
 const history = new Map<string, Outcome[]>(); // per fight, newest last
 let speed = 1;
@@ -28,8 +29,10 @@ export function runFight(nav: Nav): string | null {
   const st = nav.store.state;
   const fight = PRACTICE_FIGHTS.find((f) => f.id === st.fightId)!;
   if (!st.party.length) return 'Place at least one creature on the Party tab first';
-  const result = runBattle(toInstances(st.party, st.roster, st.unlocks), fight.enemies, fight.seed, { frames: true });
-  current = { fightId: fight.id, result };
+  const party = toInstances(st.party, st.roster, st.unlocks);
+  const result = runBattle(party, fight.enemies, fight.seed, { frames: true });
+  const src: ReplaySource = { title: `Practice · ${fight.name}`, party, enemies: fight.enemies, seed: fight.seed, rules: {} };
+  current = { fightId: fight.id, result, src };
   shown = false;
   const list = history.get(fight.id) ?? [];
   list.push(outcomeOf(result));
@@ -141,6 +144,7 @@ function practiceScreen(nav: Nav): HTMLElement {
       h('div', { class: 'segs', role: 'group', 'aria-label': 'Speed' }, ...speedBtns),
       h('button', { class: 'icon-btn', 'aria-label': 'Replay', title: 'Replay', onclick: () => view.hasBattle && view.restart() }, '⟲'),
       h('button', { class: 'icon-btn', 'aria-label': 'Skip to end', title: 'Skip to end', onclick: () => view.hasBattle && view.skipToEnd() }, '⏭'),
+      current && current.fightId === fight.id && h('button', { onclick: () => current && nav.replay(current.src) }, 'Open replay'),
     ),
     resultBox,
     logBox,

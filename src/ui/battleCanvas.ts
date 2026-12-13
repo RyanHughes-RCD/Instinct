@@ -46,6 +46,8 @@ export class BattleView {
   private lastIndex = -2;
   private cssW = 0;
   private cssH = 0;
+  /** Unit drawn with a highlight ring (the replay's selected creature). */
+  selected: string | null = null;
   /** Called when the current event changes (index into log, -1 = before the first). */
   onEvent: ((index: number, ev: LogEvent | null) => void) | null = null;
   onEnd: (() => void) | null = null;
@@ -136,6 +138,42 @@ export class BattleView {
     this.lastIndex = -2;
     this.draw();
     this.play();
+  }
+
+  /** Pause and show the board right after event `index` (-1 = the start). */
+  seek(index: number): void {
+    if (!this.result) return;
+    this.pause();
+    const i = Math.max(-1, Math.min(index, this.times.length - 1));
+    // Land just after the event, past its strike/float animations' start.
+    this.clock = i < 0 ? 0 : this.times[i] + 0.01;
+    this.draw();
+  }
+
+  /** The event the board is showing (-1 = the start). */
+  get index(): number {
+    return this.result ? this.currentIndex() : -1;
+  }
+
+  /** Redraw without moving the clock (after changing `selected`). */
+  redraw(): void {
+    this.draw();
+  }
+
+  /** The unit drawn at a point in client (page) coordinates, if any. */
+  unitAt(clientX: number, clientY: number): string | null {
+    if (!this.result) return null;
+    const box = this.canvas.getBoundingClientRect();
+    const x = clientX - box.left;
+    const y = clientY - box.top;
+    const frame = this.result.frames![this.currentIndex() + 1];
+    for (const u of frame.units) {
+      const info = this.units.get(u.id);
+      if (!info) continue;
+      const r = this.rectOf(info.side, u.cell, info.size);
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return u.id;
+    }
+    return null;
   }
 
   skipToEnd(): void {
@@ -258,6 +296,17 @@ export class BattleView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(info.letter, x + w / 2, y + hgt / 2 - hgt * 0.06);
+    if (this.selected === u.id) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#e8c950';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      roundRect(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = u.alive ? 1 : 0.22;
+    }
     if (!u.alive) {
       ctx.globalAlpha = 1;
       return;
