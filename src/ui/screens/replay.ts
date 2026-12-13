@@ -354,7 +354,9 @@ export function replayScreen(nav: Nav): HTMLElement {
       { class: 'screen-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Close replay', onclick: () => nav.closeReplay() }, '←'),
       h('div', {}, h('h1', {}, 'Replay'), h('div', { class: 'muted small' }, s.src.title)),
-      h('span', { class: res.winner === 'player' ? 'win' : 'loss' }, outcomeText(res)),
+      s.src.readOnly
+        ? h('span', { class: 'muted small' }, `Sparring preview · ${res.ticks} ticks`)
+        : h('span', { class: res.winner === 'player' ? 'win' : 'loss' }, outcomeText(res)),
     ),
     compare,
     h('div', { class: 'battle-wrap' }, view.canvas),

@@ -1,7 +1,10 @@
 // Tamer tab: rank and XP, rank milestones, the Unlock track, the Unlock Shop,
 // boss clears, save export/import and reset, and dev tools.
 
+import { CONDITIONS } from '../../data/conditions';
 import { DIFFICULTIES, ENEMY_TYPES, difficulty } from '../../data/expeditions';
+import { TARGETS } from '../../data/targets';
+import { actionLabel } from '../../game/habitRules';
 import { RANK_MILESTONES, STAGE_REQUIREMENTS } from '../../data/progression';
 import { blueprint } from '../../data/registry';
 import { SHOP_ITEMS, UNLOCK_STAGES } from '../../data/unlocks';
@@ -47,6 +50,17 @@ function importSheet(nav: Nav): void {
     h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: load }, 'Import'))));
 }
 
+let devOpen = false;
+
+/** A condition, target or action id as the player reads it. */
+function pieceLabel(id: string): string {
+  const c = CONDITIONS.find((x) => x.id === id);
+  if (c) return c.label;
+  const t = TARGETS.find((x) => x.id === id);
+  if (t) return t.label;
+  return actionLabel(id);
+}
+
 export function tamerScreen(nav: Nav): HTMLElement {
   const { store } = nav;
   const st = store.state;
@@ -57,7 +71,7 @@ export function tamerScreen(nav: Nav): HTMLElement {
 
   const stageReq = (stage: number) => {
     const r = STAGE_REQUIREMENTS[stage];
-    if (!r) return 'Start';
+    if (!r || (!r.rank && !r.bossClear)) return 'Start';
     return r.bossClear ? `First ${difficulty(r.bossClear).name} boss clear` : `Tamer rank ${r.rank}`;
   };
 
@@ -97,7 +111,7 @@ export function tamerScreen(nav: Nav): HTMLElement {
         ),
       ),
     ),
-    (u.extra?.length ?? 0) > 0 && h('p', { class: 'small' }, h('span', { class: 'muted' }, 'Unlocked early: '), (u.extra ?? []).join(', ')),
+    (u.extra?.length ?? 0) > 0 && h('p', { class: 'small' }, h('span', { class: 'muted' }, 'Unlocked early: '), (u.extra ?? []).map(pieceLabel).join(', ')),
     h('h4', {}, 'Unlock Shop'),
     shopOpen(st.tamer.rank)
       ? h(
@@ -135,7 +149,7 @@ export function tamerScreen(nav: Nav): HTMLElement {
     ),
     h(
       'details',
-      { class: 'panel dev' },
+      { class: 'panel dev', open: devOpen, ontoggle: (e: Event) => { devOpen = (e.target as HTMLDetailsElement).open; } },
       h('summary', {}, 'Dev tools'),
       h(
         'div',

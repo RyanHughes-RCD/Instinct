@@ -51,7 +51,7 @@ export const TIPS: Record<TipId, { title: string; text: string }> = {
   },
   fix_fight3: {
     title: 'That fight was too much',
-    text: 'Cragling can’t attack from the Back row: its Rock Slam is melee. On the Party tab, drag Cragling to the Front row and your starter behind it (the middle row if it fights in melee, like Mantiss). Then tap Cragling and add “My HP < 50% → Itself → Guard” above its attack.',
+    text: 'Cragling can’t attack from the Back row: its Rock Slam is melee. On the Party tab, drag Cragling to the Front row and your starter behind it (the middle row if it fights in melee, like Mantiss). Then tap Cragling and change its habit to “My HP < 50% → Itself → Guard” (tap each part to change it). When no habit fits, it still attacks.',
   },
   first_wipe: {
     title: 'Watch what went wrong',

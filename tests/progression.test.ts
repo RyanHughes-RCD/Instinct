@@ -273,7 +273,7 @@ describe('onboarding', () => {
       const melee = s === 'mantiss';
       store.place('c2', { row: 0, col: 1 });
       store.place('c1', { row: melee ? 1 : 2, col: 1 });
-      store.setHabits('c2', [{ ...GUARD_HABIT }, ...store.creature('c2')!.habits]);
+      store.setHabits('c2', [{ ...GUARD_HABIT }]);
       const t1 = T0 + 11 * MIN;
       store.recall(t1);
       store.startExpedition({ type: 'brutes', difficulty: 'novice', duo: false, autoRepeat: false }, t1);

@@ -15,7 +15,7 @@ for (const s of STARTERS) {
   const fixed: GameState = {
     ...st,
     party: [{ uid: 'c1', cell: { row: s === 'mantiss' ? 1 : 2, col: 1 } }, { uid: 'c2', cell: { row: 0, col: 1 } }],
-    roster: st.roster.map((c) => (c.uid === 'c2' ? { ...c, habits: [{ ...GUARD_HABIT }, ...c.habits] } : c)),
+    roster: st.roster.map((c) => (c.uid === 'c2' ? { ...c, habits: [{ ...GUARD_HABIT }] } : c)),
   };
   const moved: GameState = { ...fixed, roster: st.roster };
   const row: string[] = [];
@@ -38,7 +38,7 @@ for (const s of STARTERS) {
       if (fix) {
         store.place('c2', { row: 0, col: 0 });
         store.place('c1', { row: s === 'mantiss' ? 1 : 2, col: 1 });
-        store.setHabits('c2', [{ ...GUARD_HABIT }, ...store.creature('c2')!.habits]);
+        store.setHabits('c2', [{ ...GUARD_HABIT }]);
       }
       store.startExpedition({ type: 'brutes', difficulty: 'novice', duo: false, autoRepeat: false }, t0);
       store.tick(t0 + 40 * 60_000);

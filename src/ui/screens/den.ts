@@ -87,6 +87,7 @@ export function denScreen(nav: Nav): HTMLElement {
   const scene = h('div', { class: 'den-scene', 'aria-label': 'The Den' },
     h('span', { class: 'den-fire', 'aria-hidden': 'true' }, '🔥'),
     h('span', { class: 'den-nest', 'aria-hidden': 'true' }, '🪺'),
+    !benched.length && h('span', { class: 'den-empty muted small' }, 'Benched creatures rest and play here.'),
     ...benched.slice(0, 18).map((c) => {
       const r = hashStr(c.uid);
       const x = 6 + ((famIndex(c) * 9 + (r % 7)) % 84);

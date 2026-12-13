@@ -144,3 +144,75 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
 - Edited habits go through the same check as a real fight (habits that can't fire at the creature's cell are switched off).
 - Edits are a draft per creature, made in a bottom sheet with the normal Habit Editor (now a shared component), so the replay stays on screen. **Apply edited habits to team** copies the drafts to the roster in one tap. A running expedition keeps its snapshot, so applied habits take effect on the next run ("Try again").
 - Acceptance check (a test): with a party without the tank swap, the Veteran Behemoth wipes on every seed tried. In every seed where both tanks reached the boss, adding "Another ally has 3+ Sunder → The boss → Taunt" to both tanks in the replay and re-simming wins. Seeds where a tank fainted earlier in the run can't be fixed at the boss alone.
+
+## Milestone 5 (progression, Den, eggs, onboarding)
+
+**Unlocks and saves**
+- Unlocks are never stored. On every load and after every change they are rebuilt (`refreshUnlocks`) from tamer rank, boss clears, `extraUnlocks` (the starter's moves and extracted Wild Habit pieces) and Unlock Shop purchases. A rank-up or first clear therefore can't leave unlocks stale.
+- Unlock track stages arrive in order. A stage whose requirement is met still waits for every earlier stage. Stage 1 needs nothing.
+- Party size needs **both** the rank and a first clear of that difficulty's boss: size 3 needs rank 3 and a Veteran clear. Grid width (4 columns) comes from rank 5 alone.
+- Save version 2. A v1 save (M2–M4) is migrated:
+  - Rank is rebuilt from its boss clears (first-clear plus one boss-kill XP each).
+  - Bond XP is set to the threshold of its current Bond.
+  - It gets an empty Den.
+  - Onboarding is marked done, as the "sandbox" starter.
+  - A damaged v1 save is passed through unchanged, so validation rejects it.
+- Presets: at most 6, each with a name, a party and its cells. A preset that names a released creature drops that creature.
+
+**Onboarding**
+- A fresh save starts with no creatures. The first screen picks one of 3 starters: Emberwyrm, Sporeling or Mantiss. Each comes with Cragling as a companion, both at level 3.
+- The starter's moves are added to `extraUnlocks`, so the player can write habits for them from the start.
+- The first Novice run, if not a Duo run, is a scripted tutorial. Its first 3 fights are fixed:
+  - Fights 1–2 are one level-1 enemy each.
+  - Fight 3 (Magma Boar L4 + Cliff Raptor L3) loses as placed on every seed tried.
+  - It wins when the melee starter moves to the front, or when Cragling's habit becomes "My HP < 50% → Itself → Guard".
+- A coach tip names that fix. Cragling has 2 slots and its Instinct takes one, so the tip says to **replace** its habit; it still attacks by default.
+- The tutorial ends (`tutorialDone`) at fight 3. Other coach tips: first egg, Novice clear, Veteran clear, shop open. Each shows once and can be dismissed.
+
+**Difficulty and balance** (deviations from DESIGN.md's numbers)
+- Novice is levels 1–4, not 1–8. Its boss is level 4 with 35% HP and 50% power, and its enemies have 60% power. A level-3 starting pair lost to attrition at the design numbers.
+- Duo runs (party of 2, before party size 3): bosses get ×0.35 HP and ×0.7 power, enemies ×0.7 power, one enemy fewer, and levels ×0.85. Without this no pair could beat a Veteran boss.
+- A Duo clear counts as a real first clear, for rank XP and for party size 3.
+- Creature XP to the next level is `10 + 4 × level^1.5`. An enemy is worth `8 + 4 × level` XP, and a boss 5× that. XP is split across the fighters who won.
+- Bond: 1 Bond XP per won fight per fighter. Bond 1–4 need 6, 16, 32 and 56 total.
+- Evolution: at level 15. Stats ×1.2, and one trait changes (+1 slot cap, a new Instinct or a new Mind), as listed in `src/data/evolutions.ts`.
+
+**Den**
+- Stations:
+  - Training Grounds: 2 slots. Trainees share 50% of the XP the active party earns.
+  - Bond Hearth: 1 slot. 1 Bond XP every 4 minutes.
+  - Scouting Board: 1 slot, 1–2 creatures, 1, 4 or 8 hours. Pays 40 Seeds an hour and a 30% egg chance an hour; same-family pairs earn +25%.
+  - Hatchery: 2 slots. A hatch costs 50 Seeds and takes 5 minutes.
+- Without this many eggs, the bot owned too few creatures at party size 3.
+- Egg sources:
+  - 15% after a won fight and 25% after a boss.
+  - One guaranteed egg from the biome on a first boss clear.
+  - One egg per tamer rank gained.
+- Up to 12 eggs are held; more are sold for 30 Seeds each.
+- A hatched creature's level is 70% of the average of the top 5, and never below the egg's level.
+- A hatch waits while the Den is full. It completes once there is room.
+- Den capacity starts at 30. Training to a level costs 50 Seeds per level.
+- Offline time runs through one time-ordered loop (`advance`): hatches, scout returns, Hearth credit and encounters all advance in time order. Catching up in one chunk or many therefore gives the same result. The 8-hour cap still applies.
+
+**Catching and Wild Habits**
+- An egg's species is rolled from the biome's list by rarity weight. "Preview" plays the wild creature alone against training dummies, for 120 ticks, in the replay viewer (read-only).
+- 10% of wild creatures (and every shiny, 1 in 100) carry a Wild Habit: the first entry of a fixed pool that the species can use.
+- A Wild Habit sits first and fires even if its pieces are locked. It takes one slot from the creature's own cap.
+- Extracting it:
+  - Unlocks its condition, target and action account-wide.
+  - Keeps it as an ordinary habit.
+  - Costs one slot permanently, never going below 2 slots.
+  - Resets that creature's Bond to 0.
+- The card asks for confirmation.
+
+**Testing the 1–2 hour target**
+- `tests/progressionBot.ts` plays a fresh save with a check-in every 1.5 minutes, alternating 20 minutes active with 20 minutes idle. It:
+  - Applies the tutorial fix.
+  - Hatches the rarest eggs first.
+  - Sends idle pairs scouting.
+  - Picks a tank plus its highest levels.
+  - Goes to Veteran (as a Duo) once its creatures are level 10+.
+- Acceptance test:
+  - Each starter reaches party size 3 within 45–120 minutes and owns 8 or more creatures.
+  - Over 4 start times × 3 starters, all reach it within 120 minutes and at least 75% own 8 or more.
+- Typical result: 81 minutes. The slowest are 94.5 and 120 minutes, and owned counts run 7–14 (`scripts/progression-sweep.ts`).

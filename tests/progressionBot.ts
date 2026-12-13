@@ -145,7 +145,7 @@ export function runBot(opts: BotOptions = {}): BotResult {
           store.place('c2', { row: 0, col: 1 });
           const melee = blueprint(store.creature('c1')!.speciesId).moves.every((m) => moveDef(m)?.range !== 'ranged');
           store.place('c1', { row: melee ? 1 : 2, col: 1 });
-          store.setHabits('c2', [{ ...GUARD_HABIT }, ...store.creature('c2')!.habits]);
+          store.setHabits('c2', [{ ...GUARD_HABIT }]);
           tutorialFixed = true;
           say(now, 'fixed the tutorial fight');
         } else {
