@@ -1,0 +1,67 @@
+import type { MoveDef } from './types';
+
+// Unlock stages: 1 damage · 2 heals · 3 Row/Column shapes · 4 Burned/Poisoned/Rooted
+// 5 Shield · 6 Signals · 7 Interrupt/Stunned/Silenced · 8 Splash/All shapes.
+
+export const MOVES: MoveDef[] = [
+  // Cragling (Bulwark)
+  { id: 'rock_slam', name: 'Rock Slam', power: 20, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'harden', name: 'Harden', power: 0, element: 'stone', kind: 'physical', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'shield', amount: 25 }], stage: 5 },
+  // Bramblehorn (Brawler)
+  { id: 'horn_jab', name: 'Horn Jab', power: 22, element: 'moss', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'thorn_hide', name: 'Thorn Hide', power: 0, element: 'moss', kind: 'physical', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'status', status: 'thorned' }, { type: 'status', status: 'guarding' }], stage: 1 },
+  // Ossuary Hound (Warden)
+  { id: 'bone_bite', name: 'Bone Bite', power: 20, element: 'bone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'marrow_ward', name: 'Marrow Ward', power: 0, element: 'bone', kind: 'elemental', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'shield', amount: 15 }], stage: 5 },
+  // Pyrrhox (Striker)
+  { id: 'blaze_rush', name: 'Blaze Rush', power: 30, element: 'ember', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'claw', name: 'Claw', power: 22, element: 'neutral', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  // Riptusk (Striker)
+  { id: 'gore', name: 'Gore', power: 26, element: 'tide', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'undertow', name: 'Undertow', power: 24, element: 'tide', kind: 'physical', range: 'ranged', shape: 'column', side: 'enemy', effects: [], stage: 3 },
+  // Mimicrate (Striker)
+  { id: 'chomp', name: 'Chomp', power: 26, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'lure_snap', name: 'Lure Snap', power: 14, element: 'stone', kind: 'physical', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'pull_front' }], stage: 3 },
+  // Emberwyrm (Caster)
+  { id: 'flame_spit', name: 'Flame Spit', power: 22, element: 'ember', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'inferno', name: 'Inferno', power: 60, element: 'ember', kind: 'elemental', range: 'ranged', shape: 'column', side: 'enemy', chargeTurns: 2, effects: [], stage: 3 },
+  // Grimskull (Caster)
+  { id: 'hex_bolt', name: 'Hex Bolt', power: 22, element: 'bone', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'soul_flare', name: 'Soul Flare', power: 30, element: 'bone', kind: 'elemental', range: 'ranged', shape: 'row', side: 'enemy', effects: [{ type: 'strip_buff' }], stage: 3 },
+  // Mantiss (Skirmisher)
+  { id: 'scythe_dash', name: 'Scythe Dash', power: 20, element: 'moss', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'backline_pounce', name: 'Backline Pounce', power: 26, element: 'moss', kind: 'physical', range: 'melee', reachAny: true, shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  // Cindermite (Skirmisher)
+  { id: 'singe', name: 'Singe', power: 14, element: 'ember', kind: 'elemental', range: 'melee', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'burned' }], stage: 4 },
+  { id: 'spark', name: 'Spark', power: 18, element: 'ember', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  // Sporeling (Mender)
+  { id: 'mend', name: 'Mend', power: 0, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'heal', power: 12 }], stage: 2 },
+  { id: 'spore_cloud', name: 'Spore Cloud', power: 10, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'splash', side: 'enemy', effects: [{ type: 'status', status: 'poisoned' }], stage: 8 },
+  // Driplet (Mender)
+  { id: 'bubble', name: 'Bubble', power: 0, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'shield', amount: 20 }], stage: 5 },
+  { id: 'soothing_splash', name: 'Soothing Splash', power: 0, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'row', side: 'ally', effects: [{ type: 'heal', power: 8 }], stage: 3 },
+  // Thornvine (Hexer)
+  { id: 'root_snare', name: 'Root Snare', power: 10, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'rooted' }], stage: 4 },
+  { id: 'lash', name: 'Lash', power: 18, element: 'moss', kind: 'elemental', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  // Hushfin (Hexer)
+  { id: 'mute_wave', name: 'Mute Wave', power: 10, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'silenced' }], stage: 7 },
+  { id: 'ink_cloud', name: 'Ink Cloud', power: 12, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'splash', side: 'enemy', effects: [{ type: 'status', status: 'stunned', chance: 0.3 }], stage: 8 },
+  // Wispwick (Tactician)
+  { id: 'flicker', name: 'Flicker', power: 16, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'lantern_call', name: 'Lantern Call', power: 0, element: 'ember', kind: 'elemental', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'charge_gift', amount: 30 }], stage: 6 },
+  // Echobat (Tactician)
+  { id: 'screech', name: 'Screech', power: 8, element: 'stone', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'interrupt' }], stage: 7 },
+  { id: 'rally_cry', name: 'Rally Cry', power: 0, element: 'stone', kind: 'elemental', range: 'ranged', shape: 'all', side: 'ally', effects: [{ type: 'status', status: 'rallied' }], stage: 8 },
+
+  // Boss moves
+  { id: 'crushing_blow', name: 'Crushing Blow', power: 34, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'cataclysm', name: 'Cataclysm', power: 0, element: 'neutral', kind: 'elemental', range: 'ranged', shape: 'all', side: 'enemy', chargeTurns: 3, effects: [{ type: 'percent_max_hp', percent: 60 }], stage: 1 },
+  { id: 'star_lance', name: 'Star Lance', power: 22, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'grave_touch', name: 'Grave Touch', power: 24, element: 'bone', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+];
+
+const MOVE_INDEX = new Map(MOVES.map((m) => [m.id, m]));
+
+export function moveDef(id: string): MoveDef | undefined {
+  return MOVE_INDEX.get(id);
+}
