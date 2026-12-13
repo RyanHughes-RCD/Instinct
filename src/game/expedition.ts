@@ -1,0 +1,315 @@
+// Expedition runs: deterministic encounter generation, resolution, rest stops,
+// auto-repeat and offline catch-up. Pure functions of plain data; the caller
+// passes `now`, so the same save gives the same result on any device.
+
+import {
+  AFFIXES, DUO, EXPEDITION, difficulty, enemyType,
+  type AffixDef, type DifficultyId, type EncounterEntry, type EnemyTypeId,
+} from '../data/expeditions';
+import { blueprint } from '../data/registry';
+import type { BattleRules, Cell, CreatureInstance } from '../data/types';
+import { runBattle, type BattleResult } from '../sim/battle';
+import { isCellFree } from '../sim/grid';
+import { hash, nextFloat, type RngState } from '../sim/rng';
+import { grow } from '../sim/state';
+
+export type EncounterKind = 'fight' | 'rest' | 'boss';
+
+export type EncounterResult = {
+  /** Global encounter index across auto-repeated runs. */
+  index: number;
+  run: number;
+  /** 0–8 within the run. */
+  slot: number;
+  kind: EncounterKind;
+  won: boolean;
+  ticks: number;
+  seeds: number;
+};
+
+export type ExpeditionParams = { type: EnemyTypeId; difficulty: DifficultyId; duo: boolean; autoRepeat: boolean };
+
+export type ExpeditionState = ExpeditionParams & {
+  bossId: string;
+  seed: number;
+  startedAt: number;
+  partySnapshot: CreatureInstance[];
+  encountersCleared: number;
+  wipedOn?: number;
+  /** Party HP going into the fight that wiped, so the wipe can be replayed. */
+  wipeHp?: Record<string, number>;
+  /** Progress cache: everything below can be rebuilt by replaying from the start. */
+  resolved: number;
+  hp: Record<string, number>;
+  seedsEarned: number;
+  runsCompleted: number;
+  completed: boolean;
+  results: EncounterResult[];
+  /** Mythic weekly affix, fixed when the run starts. */
+  affixId: string | null;
+};
+
+export type EncounterPlan = {
+  index: number;
+  run: number;
+  slot: number;
+  kind: EncounterKind;
+  seed: number;
+  enemies: CreatureInstance[];
+  rules: BattleRules;
+};
+
+const RESULTS_KEPT = 60;
+export const MAX_OFFLINE_ENCOUNTERS = Math.floor(EXPEDITION.offlineCapMs / EXPEDITION.encounterMs);
+
+export function partyCap(p: Pick<ExpeditionParams, 'difficulty' | 'duo'>): number {
+  return p.duo ? DUO.partyCap : difficulty(p.difficulty).partyCap;
+}
+
+export function maxHpOf(inst: CreatureInstance): number {
+  return grow(blueprint(inst.speciesId).stats.hp, inst.level);
+}
+
+/** The Mythic affix for the week containing `now`, if the difficulty has affixes. */
+export function weeklyAffix(diff: DifficultyId, now: number): AffixDef | null {
+  if (diff !== 'mythic') return null;
+  const week = Math.floor(now / EXPEDITION.weekMs);
+  return AFFIXES[hash(week, 0xaf) % AFFIXES.length];
+}
+
+export function affixOf(e: Pick<ExpeditionState, 'affixId'>): AffixDef | null {
+  return AFFIXES.find((a) => a.id === e.affixId) ?? null;
+}
+
+/** Start a run. Returns an error message instead when the party doesn't fit. */
+export function startExpedition(
+  params: ExpeditionParams, party: CreatureInstance[], seed: number, now: number,
+): ExpeditionState | string {
+  const t = enemyType(params.type);
+  if (!t.mvp) return `${t.name} expeditions aren't available yet`;
+  if (!party.length) return 'Place at least one creature in your party';
+  const cap = partyCap(params);
+  if (party.length > cap) return `This expedition allows ${cap} creature${cap > 1 ? 's' : ''}; your party has ${party.length}`;
+  const cols = difficulty(params.difficulty).gridCols;
+  if (party.some((p) => p.cell.col >= cols)) return `This expedition uses a ${cols}-column grid`;
+  const snap = party.map((p) => ({ ...p, hp: undefined, habits: p.habits.map((h) => ({ ...h })), cell: { ...p.cell } }));
+  return {
+    ...params,
+    bossId: t.bossId,
+    seed: seed >>> 0,
+    startedAt: now,
+    partySnapshot: snap,
+    encountersCleared: 0,
+    resolved: 0,
+    hp: fullHp(snap),
+    seedsEarned: 0,
+    runsCompleted: 0,
+    completed: false,
+    results: [],
+    affixId: weeklyAffix(params.difficulty, now)?.id ?? null,
+  };
+}
+
+function fullHp(party: CreatureInstance[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of party) out[p.uid] = maxHpOf(p);
+  return out;
+}
+
+export function isOver(e: ExpeditionState): boolean {
+  return e.wipedOn !== undefined || e.completed;
+}
+
+// ---------------------------------------------------------------- generation
+
+function pickWeighted<T extends { weight: number }>(r: RngState, list: T[]): T {
+  const total = list.reduce((a, x) => a + x.weight, 0);
+  let roll = nextFloat(r) * total;
+  for (const x of list) {
+    roll -= x.weight;
+    if (roll < 0) return x;
+  }
+  return list[list.length - 1];
+}
+
+function rangeInt(r: RngState, lo: number, hi: number): number {
+  return lo + Math.floor(nextFloat(r) * (hi - lo + 1));
+}
+
+/** Free cells for an enemy, front-placed ones fill rows 0→2, back-placed ones 2→0; columns in a seeded order. */
+function placeAll(r: RngState, species: { speciesId: string; place: 'front' | 'back' }[], cols: number, taken: CreatureInstance[]): Cell[] {
+  const cells: Cell[] = [];
+  const occupied = taken.map((t) => ({ cell: t.cell, size: blueprint(t.speciesId).size ?? { rows: 1, cols: 1 } }));
+  for (const s of species) {
+    const rows = s.place === 'front' ? [0, 1, 2] : [2, 1, 0];
+    const colOrder = Array.from({ length: cols }, (_, i) => i);
+    for (let i = colOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(nextFloat(r) * (i + 1));
+      [colOrder[i], colOrder[j]] = [colOrder[j], colOrder[i]];
+    }
+    let cell: Cell | null = null;
+    for (const row of rows) {
+      for (const col of colOrder) {
+        if (isCellFree(row, col, occupied, cols)) {
+          cell = { row, col };
+          break;
+        }
+      }
+      if (cell) break;
+    }
+    if (!cell) break; // grid full
+    occupied.push({ cell, size: { rows: 1, cols: 1 } });
+    cells.push(cell);
+  }
+  return cells;
+}
+
+/** What encounter `index` (global, across repeats) is. Deterministic from the run seed. */
+export function planEncounter(e: ExpeditionState, index: number): EncounterPlan {
+  const run = Math.floor(index / EXPEDITION.slots);
+  const slot = index % EXPEDITION.slots;
+  const kind: EncounterKind = slot === EXPEDITION.restSlot ? 'rest' : slot === EXPEDITION.bossSlot ? 'boss' : 'fight';
+  const seed = hash(e.seed, index);
+  const affix = affixOf(e);
+  const rules = affix ? { ...affix.rules } : {};
+  if (kind === 'rest') return { index, run, slot, kind, seed, enemies: [], rules };
+
+  const r: RngState = { rng: hash(e.seed ^ 0x5eed5eed, index) | 0 };
+  const t = enemyType(e.type);
+  const d = difficulty(e.difficulty);
+  const scale = (lvl: number) => Math.max(1, e.duo ? Math.floor(lvl * DUO.levelMult) : lvl);
+  const enemies: CreatureInstance[] = [];
+  let n = 0;
+  const add = (speciesId: string, level: number, cell: Cell, extra?: CreatureInstance['extraMechanics'], hpPct?: number) => {
+    const sp = blueprint(speciesId);
+    enemies.push({
+      uid: `e${index}-${n++}`, speciesId, level, cell,
+      habits: (sp.aiHabits ?? []).map((h) => ({ ...h })),
+      extraMechanics: extra,
+      hpPct,
+    });
+  };
+
+  let count: number;
+  let level: number;
+  if (kind === 'boss') {
+    const boss = blueprint(t.bossId);
+    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, d.bossHpPct);
+    level = scale(d.levels[1]); // adds come at the top of the band
+    count = Math.max(0, d.bossAdds + (e.duo ? DUO.bossAddsDelta : 0));
+  } else {
+    const fightNo = slot < EXPEDITION.restSlot ? slot : slot - 1; // 0..6
+    level = scale(d.levels[0] + Math.floor(((d.levels[1] - d.levels[0]) * fightNo) / 7));
+    count = Math.max(1, rangeInt(r, d.enemies[0], d.enemies[1]) + (e.duo ? DUO.enemyDelta : 0));
+  }
+  const heavyMax = t.heavyMax === undefined ? Infinity : kind === 'boss' ? 0 : t.heavyMax;
+  const picks: EncounterEntry[] = [];
+  for (let i = 0; i < count; i++) {
+    const heavy = picks.filter((p) => p.heavy).length;
+    const pool = heavy >= heavyMax ? t.table.filter((x) => !x.heavy) : t.table;
+    picks.push(pickWeighted(r, pool.length ? pool : t.table));
+  }
+  const cells = placeAll(r, picks, d.gridCols, enemies);
+  cells.forEach((cell, i) => add(picks[i].speciesId, level, cell));
+  return { index, run, slot, kind, seed, enemies, rules };
+}
+
+/** The party as it stands before encounter `resolved`: fainted creatures stay out until a Rest stop. */
+export function currentParty(e: ExpeditionState): CreatureInstance[] {
+  return e.partySnapshot.filter((p) => (e.hp[p.uid] ?? 0) > 0).map((p) => ({ ...p, hp: e.hp[p.uid] }));
+}
+
+export function battleFor(e: ExpeditionState, plan: EncounterPlan, frames = false): BattleResult {
+  return runBattle(currentParty(e), plan.enemies, plan.seed, { rules: plan.rules, frames });
+}
+
+/** Re-run the fight that wiped the party, with frames, for "Watch the wipe". */
+export function wipeBattle(e: ExpeditionState): { plan: EncounterPlan; result: BattleResult } | null {
+  if (e.wipedOn === undefined || !e.wipeHp) return null;
+  const plan = planEncounter(e, e.wipedOn);
+  return { plan, result: battleFor({ ...e, hp: e.wipeHp }, plan, true) };
+}
+
+/** Run and slot labels for an encounter index, e.g. "Run 2 · encounter 6/9". */
+export function encounterLabel(index: number): string {
+  const run = Math.floor(index / EXPEDITION.slots) + 1;
+  return `Run ${run} · encounter ${(index % EXPEDITION.slots) + 1}/${EXPEDITION.slots}`;
+}
+
+function seedsFor(plan: EncounterPlan): number {
+  let s = 0;
+  for (const en of plan.enemies) s += EXPEDITION.seedsBase + EXPEDITION.seedsPerLevel * en.level;
+  return plan.kind === 'boss' ? s * EXPEDITION.bossSeedMult : s;
+}
+
+/** Resolve the next encounter. Returns the new state and what happened. */
+export function resolveNext(e: ExpeditionState): { state: ExpeditionState; result: EncounterResult } {
+  if (isOver(e)) throw new Error('Expedition is over');
+  const plan = planEncounter(e, e.resolved);
+  const next: ExpeditionState = { ...e, hp: { ...e.hp }, results: [...e.results] };
+  let result: EncounterResult;
+  if (plan.kind === 'rest') {
+    for (const p of next.partySnapshot) {
+      const max = maxHpOf(p);
+      next.hp[p.uid] = Math.min(max, (next.hp[p.uid] ?? 0) + Math.floor((max * EXPEDITION.restHealPct) / 100));
+    }
+    result = { index: plan.index, run: plan.run, slot: plan.slot, kind: 'rest', won: true, ticks: 0, seeds: 0 };
+    next.encountersCleared += 1;
+  } else {
+    const r = battleFor(e, plan);
+    const won = r.winner === 'player';
+    for (const c of r.finalState.combatants) if (c.side === 'player') next.hp[c.id] = c.alive ? c.hp : 0;
+    const seeds = won ? seedsFor(plan) : 0;
+    result = { index: plan.index, run: plan.run, slot: plan.slot, kind: plan.kind, won, ticks: r.ticks, seeds };
+    if (won) {
+      next.encountersCleared += 1;
+      next.seedsEarned += seeds;
+    } else {
+      next.wipedOn = plan.index;
+      next.wipeHp = { ...e.hp };
+    }
+  }
+  next.resolved += 1;
+  if (result.won && plan.slot === EXPEDITION.bossSlot) {
+    next.runsCompleted += 1;
+    if (next.autoRepeat) next.hp = fullHp(next.partySnapshot);
+    else next.completed = true;
+  }
+  next.results.push(result);
+  if (next.results.length > RESULTS_KEPT) next.results.splice(0, next.results.length - RESULTS_KEPT);
+  return { state: next, result };
+}
+
+/** Encounters whose 90 seconds have passed. */
+export function dueCount(e: ExpeditionState, now: number): number {
+  return Math.max(0, Math.floor((now - e.startedAt) / EXPEDITION.encounterMs));
+}
+
+/** ms into the encounter that is currently playing, and its total length. */
+export function encounterClock(e: ExpeditionState, now: number): { elapsed: number; total: number } {
+  const total = EXPEDITION.encounterMs;
+  return { elapsed: Math.min(total, Math.max(0, now - e.startedAt - e.resolved * total)), total };
+}
+
+export type CatchUp = { state: ExpeditionState; results: EncounterResult[]; capped: boolean };
+
+/**
+ * Resolve every encounter that is due at `now`, stopping at a wipe or the end
+ * of a non-repeating run. Offline progress is capped at 8 hours; time beyond
+ * the cap is dropped by moving the run's clock forward.
+ */
+export function catchUp(e: ExpeditionState, now: number): CatchUp {
+  let state = e;
+  const results: EncounterResult[] = [];
+  if (isOver(state)) return { state, results, capped: false };
+  const due = dueCount(state, now);
+  const target = Math.min(due, state.resolved + MAX_OFFLINE_ENCOUNTERS);
+  const capped = due > target;
+  if (capped) state = { ...state, startedAt: now - target * EXPEDITION.encounterMs };
+  while (state.resolved < target && !isOver(state)) {
+    const step = resolveNext(state);
+    state = step.state;
+    results.push(step.result);
+  }
+  return { state, results, capped };
+}

@@ -73,8 +73,21 @@ function giveShield(s: BattleState, ctx: TurnCtx, source: CombatantState, target
 
 // ---------------------------------------------------------------- HP changes
 
-export function faint(s: BattleState, ctx: TurnCtx, c: CombatantState, cause: string): void {
+export function faint(s: BattleState, ctx: TurnCtx, c: CombatantState, cause: string, element?: string): void {
   c.hp = 0;
+  const undying = c.mechanics.find((m) => m.type === 'revive_once');
+  if (undying && undying.type === 'revive_once' && !c.revived) {
+    if (element === 'radiant') {
+      ctx.notes.push(`${c.name} was finished with Radiant and can't revive`);
+    } else {
+      c.revived = true;
+      c.hp = Math.max(1, Math.floor((c.maxHp * undying.percent) / 100));
+      c.charging = null;
+      c.statuses = [];
+      ctx.notes.push(`${c.name} fainted (${cause}) and rose again`);
+      return;
+    }
+  }
   const bonds = s.bonds[c.side];
   if (bonds.includes('bonebound') && !s.reviveUsed[c.side]) {
     s.reviveUsed[c.side] = true;
@@ -95,7 +108,7 @@ export function faint(s: BattleState, ctx: TurnCtx, c: CombatantState, cause: st
 }
 
 /** Apply damage after all multipliers: shields absorb first. Returns HP actually lost. */
-export function takeDamage(s: BattleState, ctx: TurnCtx, target: CombatantState, amount: number, cause: string): number {
+export function takeDamage(s: BattleState, ctx: TurnCtx, target: CombatantState, amount: number, cause: string, element?: string): number {
   if (!target.alive || amount <= 0) return 0;
   let left = amount;
   const sh = getStatus(target, 'shielded');
@@ -109,13 +122,14 @@ export function takeDamage(s: BattleState, ctx: TurnCtx, target: CombatantState,
   const lost = Math.min(target.hp, left);
   target.hp -= lost;
   result(ctx, target.id).hpDelta -= lost;
-  if (target.hp <= 0) faint(s, ctx, target, cause);
+  if (target.hp <= 0) faint(s, ctx, target, cause, element);
   return lost;
 }
 
-export function heal(ctx: TurnCtx, target: CombatantState, amount: number): number {
+export function heal(s: BattleState, ctx: TurnCtx, target: CombatantState, amount: number): number {
   if (!target.alive || amount <= 0) return 0;
-  const gained = Math.min(amount, target.maxHp - target.hp);
+  const cap = target.side === 'player' && s.rules.healCapPct ? Math.floor((target.maxHp * s.rules.healCapPct) / 100) : target.maxHp;
+  const gained = Math.max(0, Math.min(amount, cap - target.hp));
   target.hp += gained;
   result(ctx, target.id).hpDelta += gained;
   return gained;
@@ -135,6 +149,9 @@ function typeMult(s: BattleState, attacker: CombatantState, move: MoveDef, targe
   }
   return m;
 }
+
+const FRENZY_THRESHOLD = 0.3;
+const FRENZY_BONUS = 0.5;
 
 export function attackStat(c: CombatantState, kind: MoveDef['kind']): number {
   const base = kind === 'physical' ? c.atk : c.mag;
@@ -158,6 +175,7 @@ export function computeDamage(
     if (s.bonds[attacker.side].includes('chitin')) dmg *= 1 + BOND_NUMBERS.chitinBackRowBonus;
   }
   if (charged && s.bonds[attacker.side].includes('wyrmkin')) dmg *= 1 + BOND_NUMBERS.wyrmkinChargedBonus;
+  if (s.rules.frenzied && attacker.side === 'enemy' && attacker.hp / attacker.maxHp < FRENZY_THRESHOLD) dmg *= 1 + FRENZY_BONUS;
   // Target side modifiers
   dmg *= targetTakenMult(target);
   return Math.max(1, Math.floor(dmg));
@@ -203,8 +221,8 @@ export function performMove(
     if (move.power > 0 && move.side === 'enemy') {
       const dmg = computeDamage(s, actor, move, t, area, charged);
       t.lastAttackerId = actor.id;
-      const lost = takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`);
-      if (actor.subRole === 'brawler') heal(ctx, actor, Math.floor(dmg * PASSIVES.brawlerLifesteal));
+      const lost = takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`, move.element);
+      if (actor.subRole === 'brawler') heal(s, ctx, actor, Math.floor(dmg * PASSIVES.brawlerLifesteal));
       if (move.range === 'melee' && hasStatus(t, 'thorned') && actor.alive) {
         takeDamage(s, ctx, actor, Math.max(1, Math.floor(dmg * STATUS_NUMBERS.thornsReflect)), `${t.name}'s thorns`);
       }
@@ -220,7 +238,7 @@ export function performMove(
           giveShield(s, ctx, actor, t, e.amount);
           break;
         case 'heal':
-          healed += heal(ctx, t, Math.floor((e.power * actor.mag) / HEAL_DIVISOR));
+          healed += heal(s, ctx, t, Math.floor((e.power * actor.mag) / HEAL_DIVISOR));
           break;
         case 'charge_gift':
           t.charge += e.amount;
@@ -239,14 +257,14 @@ export function performMove(
           let dmg = Math.floor((t.maxHp * e.percent) / 100);
           if (hasStatus(t, 'guarding')) dmg = Math.floor(dmg * STATUS_NUMBERS.guardingTaken);
           t.lastAttackerId = actor.id;
-          takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`);
+          takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`, move.element);
           break;
         }
       }
     }
   }
   if (healed > 0 && actor.subRole === 'mender') {
-    const self = heal(ctx, actor, Math.floor(healed * PASSIVES.menderSelfHeal));
+    const self = heal(s, ctx, actor, Math.floor(healed * PASSIVES.menderSelfHeal));
     if (self > 0) ctx.notes.push(`Mender passive +${self}`);
   }
   return hits.map((h) => h.id);

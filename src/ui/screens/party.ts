@@ -105,7 +105,14 @@ export function partyScreen(nav: Nav): HTMLElement {
     h('p', { class: 'hint' }, 'Enemies are above the Front row. Drag to place or swap, drag down to bench. Tap a creature to edit its habits.'),
     grid,
     warnings.length ? h('ul', { class: 'warnings' }, ...warnings.map((w) => h('li', {}, w))) : h('p', { class: 'ok-note' }, 'No warnings.'),
-    h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: () => nav.fight() }, 'Fight with this party')),
+    st.expedition
+      ? h(
+        'div',
+        { class: 'panel cta' },
+        h('span', { class: 'small' }, 'An expedition is running with a snapshot of this party. Changes here apply to the next run.'),
+        h('button', { onclick: () => nav.go('map') }, 'Map'),
+      )
+      : h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: () => nav.fight() }, 'Practice fight'), h('button', { onclick: () => nav.go('map') }, 'Expeditions')),
     h(
       'div',
       { class: 'den-head' },

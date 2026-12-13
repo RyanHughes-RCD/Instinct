@@ -1,4 +1,5 @@
-// Expedition tab (M2): pick a practice fight, run it with the current party and watch it.
+// Expedition tab: the live expedition when one is running, otherwise practice
+// fights (pick one, run it with the current party and watch it).
 
 import { PRACTICE_FIGHTS } from '../../data/practice';
 import { toInstances } from '../../game/party';
@@ -7,6 +8,7 @@ import { formatBattle, formatEvent } from '../../sim/logFormat';
 import { BattleView } from '../battleCanvas';
 import { h } from '../dom';
 import type { Nav } from '../nav';
+import { liveScreen } from './live';
 
 type Outcome = { verdict: string; won: boolean; ticks: number };
 
@@ -39,6 +41,11 @@ export function runFight(nav: Nav): string | null {
 }
 
 export function expeditionScreen(nav: Nav): HTMLElement {
+  if (nav.store.state.expedition) return liveScreen(nav);
+  return practiceScreen(nav);
+}
+
+function practiceScreen(nav: Nav): HTMLElement {
   const st = nav.store.state;
   const fight = PRACTICE_FIGHTS.find((f) => f.id === st.fightId)!;
 
@@ -120,7 +127,9 @@ export function expeditionScreen(nav: Nav): HTMLElement {
   return h(
     'section',
     { class: 'screen expedition' },
-    h('header', { class: 'screen-head' }, h('h1', {}, 'Expedition'), h('span', { class: 'muted small' }, 'Practice fights · expeditions arrive in M3')),
+    h('header', { class: 'screen-head' }, h('h1', {}, 'Expedition'), h('span', { class: 'muted small' }, 'Practice fights')),
+    h('div', { class: 'panel cta' }, h('span', {}, 'No expedition running.'), h('button', { class: 'primary', onclick: () => nav.go('map') }, 'Choose one on the Map')),
+    h('h4', {}, 'Practice fights'),
     chips,
     h('p', { class: 'hint' }, fight.hint),
     wrap,

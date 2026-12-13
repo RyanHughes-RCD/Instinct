@@ -87,3 +87,39 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
 - `runBattle(..., { frames: true })` records a compact board after every event. The canvas plays from those frames, so it never re-runs or alters the sim. Frames don't affect the result (tested).
 - Playback runs at 8 ticks per second at 1×. Events in the same tick are staggered slightly so each one is visible.
 - Placeholder art is a colored rounded square per element with the species' first letter. Real 32×32 sprites come in M6.
+
+## Milestone 3 (expeditions, idle loop, saving)
+
+**Expedition content** (`src/data/expeditions.ts`, `src/data/enemies.ts`, `src/data/bosses.ts`)
+- Four MVP enemy types (Brutes, Swarm, Arcanists, Undead) with weighted encounter tables. Constructs and Tricksters are listed on the Map but locked (`mvp: false`); their bosses (Bastion Engine, The Tangler) exist as data only.
+- Each run is 9 encounters: 7 fights, the Rest stop at encounter 4 and the boss at encounter 9. Fight levels climb evenly across the difficulty's level band.
+- **Boss level** is its own field per difficulty (`bossLevel`: Novice 5, Veteran 12, Heroic 19, Mythic 27), not the top of the band. Bosses already have far more HP and damage than their level suggests; at the top of the band, the Veteran Behemoth beat every party we tried. **Boss HP** is scaled by `bossHpPct` (Novice 60, Veteran 80, Heroic 125, Mythic 150).
+- Boss adds: Novice 0, Veteran 0, Heroic 2, Mythic 2 (Duo: one fewer). Adds use the top level of the band. Veteran adds made the Behemoth fight about the add, not the tank swap.
+- Brutes allow at most 2 heavy enemies (Magma Boar, Ironback Ram) per fight and none next to the boss.
+- Veteran Behemoth check with a level-12 Cragling/Bramblehorn/Sporeling party: 7/10 seeds clear with the tank-swap habit, 0/10 without. Heroic and Mythic are out of reach for level-12 creatures until levelling arrives in M5.
+- Undead `revive_once` brings a creature back once at 50% HP unless the killing blow was Radiant.
+- Broodmother: HP 200, spawns 3 Broodlings in its Front row every 3 turns (ids like `b~1`).
+- Mythic weekly affix: Frenzied, Warded or Crumbling, picked from the UTC week number. Echoing (repeat the boss mechanic) is left out until there are mechanics it is safe to double. The affix is fixed when the run starts, so a run never changes rules mid-way.
+
+**Run rules** (`src/game/expedition.ts`)
+- HP carries between encounters. Fainted creatures stay out until the Rest stop, which heals everyone 50% of max HP, **fainted ones included** (they get up at 50%).
+- A wipe ends the run. The party's HP going into that fight is kept (`wipeHp`), so "Watch the wipe" replays it exactly.
+- Auto-repeat starts the next run right after the boss, at full HP. Without it, the run is marked complete.
+- Seeds per won fight: 10 + 2 × level per enemy, × 5 for the boss. They are banked as each encounter resolves, so Recall or a wipe never loses them.
+- The run uses a snapshot of the party (cells, habits, levels). Editing the party later only affects the next run.
+- Encounter plans and battle seeds derive from the run seed and the encounter index, so any encounter can be regenerated in any order.
+
+**Idle clock**
+- One encounter every 90 seconds from `startedAt`, with the tab open or closed. The live view plays the encounter in progress on the canvas (it is the same deterministic battle that resolves when the timer runs out).
+- Offline catch-up is capped at 8 hours (320 encounters). Time beyond the cap is dropped by moving `startedAt` forward, so you don't get a burst later.
+- Catch-up runs on load and when the tab becomes visible. Over 2 minutes away with progress shows a "While you were away" summary; 8 or more due encounters show a "Catching up…" overlay first. 320 encounters take about 0.4 s on a desktop.
+- First boss clears are recorded per boss and difficulty. Unlocks from boss clears (party size, stages) wait for M5, so the Tamer tab's dev steppers stay.
+
+**Saving** (`src/game/save.ts`, `src/game/persistence.ts`)
+- `SaveV1` follows DESIGN.md. Two additions: `lastSeenAt` (for the return summary) and the expedition's progress cache (`resolved`, `hp`, `seedsEarned`, `results` (last 60), `affixId`, `wipeHp`) next to the DESIGN.md expedition fields. The cache could be rebuilt by replaying from the seed, but keeping it makes loading instant.
+- Unlocks are saved as the DESIGN.md lists (conditions, targets, actions, effects). On load, the stage is the highest one whose shared actions are all present.
+- Fields for later milestones (presets, den, eggs, bestiary, bounties, templates) are saved empty.
+- Saving is debounced to one write per 2 seconds, plus an immediate write when the tab is hidden or closed and after catch-up.
+- Migrations: `MIGRATIONS[n]` turns version n into n+1. Saves from a newer version are refused with a message. A save that fails validation is kept under `instinct-save-broken` and a new game starts.
+- Export/import is base64 of the UTF-8 JSON. Import asks before replacing the current game.
+- The two-device check is a test: export mid-run, import into two stores, tick one every 3 minutes and the other once, and compare.

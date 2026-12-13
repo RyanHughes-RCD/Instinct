@@ -4,7 +4,7 @@ import { CHARGE_TO_ACT, MAX_TICKS } from '../data/elements';
 import { BOND_NUMBERS } from '../data/families';
 import { moveDef } from '../data/moves';
 import { STATUS_NUMBERS } from '../data/statuses';
-import type { ActionId, CreatureInstance, SignalId } from '../data/types';
+import type { ActionId, BattleRules, CreatureInstance, SignalId } from '../data/types';
 import { emitSignal, faint, newCtx, performAction, releaseCharge, startCharging, takeDamage, type TargetResult, type TurnCtx } from './actions';
 import { onTurnStart } from './bossMechanics';
 import { evaluateHabits, isShared, signalOf, tryHabit, type HabitCheck, type Resolved } from './habits';
@@ -42,6 +42,8 @@ export type BattleResult = {
 
 export type BattleOpts = {
   maxTicks?: number;
+  /** Battle-wide rules such as Mythic affixes. */
+  rules?: BattleRules;
   startFrom?: BattleSnapshot;
   snapshotEvery?: number;
   /** Record a compact view of the board after every event (for the battle view). Doesn't affect the result. */
@@ -157,7 +159,7 @@ function act(s: BattleState, actor: CombatantState, log: LogEvent[]): void {
     ev.action = '(fainted)';
     return finish(0);
   }
-  if (actor.isBoss && onTurnStart(s, ctx, actor)) ev.bossMechanic = true;
+  if (actor.mechanics.length && onTurnStart(s, ctx, actor)) ev.bossMechanic = true;
   if (stunned) {
     ev.action = '(stunned)';
     if (actor.charging) ctx.notes.push('Stun does not break Charging');
@@ -227,7 +229,7 @@ export function runBattle(
 ): BattleResult {
   const maxTicks = opts.maxTicks ?? MAX_TICKS;
   const every = opts.snapshotEvery ?? 25;
-  const s = opts.startFrom ? restore(opts.startFrom, [...player, ...enemy]) : createState(player, enemy, seed);
+  const s = opts.startFrom ? restore(opts.startFrom, [...player, ...enemy]) : createState(player, enemy, seed, opts.rules);
   const log: LogEvent[] = [];
   const snapshots: BattleSnapshot[] = [];
   const frames: Frame[] | undefined = opts.frames ? [captureFrame(s)] : undefined;

@@ -1,8 +1,10 @@
 // Boss mechanics, driven by the `mechanics` list on a boss blueprint.
 // Each handler is a pure function of the battle state.
 
+import { blueprint } from '../data/registry';
 import { applyStatus, type TurnCtx } from './actions';
-import { hpPct, living, other, removeStatus, type BattleState, type CombatantState } from './state';
+import { isCellFree, ROWS } from './grid';
+import { hpPct, living, makeCombatant, other, removeStatus, type BattleState, type CombatantState } from './state';
 
 type Ctx = TurnCtx;
 
@@ -51,9 +53,49 @@ export function onTurnStart(s: BattleState, ctx: Ctx, boss: CombatantState): boo
         }
         break;
       }
+      case 'spawn': {
+        if (boss.turn % m.every !== 0) break;
+        const n = spawn(s, boss, m.speciesId, m.count, m.row);
+        if (n) {
+          ctx.notes.push(`mechanic: ${boss.name} calls ${n} ${blueprint(m.speciesId).name}${n > 1 ? 's' : ''}`);
+          fired = true;
+        }
+        break;
+      }
+      case 'swap_habits': {
+        if (!m.turns.includes(boss.turn)) break;
+        for (const t of living(s, other(boss.side))) {
+          const i = t.instinctCount;
+          if (t.habits.length >= i + 2) [t.habits[i], t.habits[i + 1]] = [t.habits[i + 1], t.habits[i]];
+        }
+        ctx.notes.push("boss mechanic: every creature's top two habits swapped");
+        fired = true;
+        break;
+      }
       case 'sunder_on_hit':
+      case 'revive_once':
         break;
     }
   }
   return fired;
+}
+
+/** Place up to `count` new creatures on the spawner's side, preferring `row`, then the other rows front to back. */
+function spawn(s: BattleState, owner: CombatantState, speciesId: string, count: number, row: number): number {
+  const side = owner.side;
+  const cols = s.cols[side];
+  const rows = [row, ...Array.from({ length: ROWS }, (_, r) => r).filter((r) => r !== row)];
+  const sp = blueprint(speciesId);
+  let placed = 0;
+  for (const r of rows) {
+    for (let c = 0; c < cols && placed < count; c++) {
+      if (!isCellFree(r, c, living(s, side), cols)) continue;
+      s.spawned += 1;
+      const inst = { uid: `${owner.id}~${s.spawned}`, speciesId, level: owner.level, cell: { row: r, col: c }, habits: sp.aiHabits ?? [] };
+      s.combatants.push(makeCombatant(inst, side, s.combatants.length, s.bonds[side]));
+      placed++;
+    }
+    if (placed >= count) break;
+  }
+  return placed;
 }

@@ -4,6 +4,8 @@ export type Tab = 'expedition' | 'party' | 'den' | 'map' | 'tamer';
 
 export type Nav = {
   store: Store;
+  /** Wall-clock time; the only place the UI reads the clock. */
+  now(): number;
   go(tab: Tab): void;
   /** Open the Habit Editor for a creature, or close it with null. */
   edit(uid: string | null): void;

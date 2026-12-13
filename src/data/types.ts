@@ -103,12 +103,19 @@ export type SpeciesDef = {
   /** Grid footprint; 1×1 unless set. */
   size?: { rows: number; cols: number };
   isBoss?: boolean;
-  /** Boss mechanic ids (see bosses.ts / sim/bossMechanics.ts). */
+  /** Mechanics (see sim/bossMechanics.ts). Any creature can carry them, not only bosses. */
   mechanics?: BossMechanic[];
+  /** Mechanics added at Heroic and Mythic (bosses only). */
+  heroicMechanics?: BossMechanic[];
+  /** Default habits for enemies and bosses. */
+  aiHabits?: Habit[];
 };
 
 export type BossMechanic =
   | { type: 'sunder_on_hit'; stacks: number }
+  | { type: 'spawn'; every: number; speciesId: string; count: number; row: number }
+  | { type: 'revive_once'; percent: number }
+  | { type: 'swap_habits'; turns: number[] }
   | { type: 'doom_lowest_every'; turns: number; doomTurns: number }
   | { type: 'silence_party_on_turn'; turn: number; silenceTurns: number }
   | { type: 'exposed_cycle'; every: number; exposedTurns: number; shield: number };
@@ -124,4 +131,20 @@ export type CreatureInstance = {
   bond?: number;
   /** Optional display name override. */
   name?: string;
+  /** Current HP carried in from an earlier fight; defaults to max. */
+  hp?: number;
+  /** Max HP as a percentage of normal (difficulty scaling for bosses). */
+  hpPct?: number;
+  /** Extra mechanics for this instance (e.g. a Heroic boss's second mechanic). */
+  extraMechanics?: BossMechanic[];
+};
+
+/** Rules that apply to a whole battle (Mythic affixes). */
+export type BattleRules = {
+  /** Enemies under 30% HP deal +50% damage. */
+  frenzied?: boolean;
+  /** Enemies start with this much Shield. */
+  enemyShield?: number;
+  /** The player's side can't be healed above this % of max HP. */
+  healCapPct?: number;
 };
