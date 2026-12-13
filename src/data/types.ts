@@ -135,8 +135,14 @@ export type CreatureInstance = {
   hp?: number;
   /** Max HP as a percentage of normal (difficulty scaling for bosses). */
   hpPct?: number;
+  /** ATK and MAG as a percentage of normal (difficulty scaling for bosses). */
+  powerPct?: number;
   /** Extra mechanics for this instance (e.g. a Heroic boss's second mechanic). */
   extraMechanics?: BossMechanic[];
+  /** Evolved (data/evolutions.ts): stats +20% and one trait changes. */
+  evolved?: boolean;
+  /** Slots lost to Wild Habit extraction (the cap never drops below 2). */
+  slotsLost?: number;
 };
 
 /** Rules that apply to a whole battle (Mythic affixes). */

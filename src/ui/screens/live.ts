@@ -146,7 +146,7 @@ export function liveScreen(nav: Nav): HTMLElement {
   // ---- actions and end cards
   const recall = () => {
     if (confirm('Recall the party? The run ends here; Seeds already earned are kept.')) {
-      nav.store.recall();
+      nav.store.recall(nav.now());
       loadedKey = '';
       view.clear();
     }
@@ -177,7 +177,7 @@ export function liveScreen(nav: Nav): HTMLElement {
         }, 'Open replay'),
         h('button', { onclick: () => nav.go('party') }, 'Edit party'),
         h('button', { onclick: again }, 'Try again'),
-        h('button', { onclick: () => nav.store.recall() }, 'Dismiss'),
+        h('button', { onclick: () => nav.store.recall(nav.now()) }, 'Dismiss'),
       ),
     );
   } else if (e.completed) {
@@ -186,7 +186,7 @@ export function liveScreen(nav: Nav): HTMLElement {
       { class: 'panel end-card' },
       h('strong', { class: 'win' }, `${blueprint(e.bossId).name} defeated!`),
       h('p', { class: 'small' }, `Run complete · ${e.seedsEarned} Seeds earned`),
-      h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: again }, 'Go again'), h('button', { onclick: () => nav.store.recall() }, 'Done')),
+      h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: again }, 'Go again'), h('button', { onclick: () => nav.store.recall(nav.now()) }, 'Done')),
     );
   }
 

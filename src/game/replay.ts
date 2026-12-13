@@ -15,6 +15,10 @@ export type ReplaySource = {
   enemies: CreatureInstance[];
   seed: number;
   rules: BattleRules;
+  /** Shorter fights (the egg preview). */
+  maxTicks?: number;
+  /** No habit editing (creatures you don't own). */
+  readOnly?: boolean;
 };
 
 /** A played battle. For a re-sim, events before `prefixLen` are the original's. */
@@ -37,7 +41,7 @@ export type MarkerKind = 'faint' | 'signal' | 'boss';
 export type Marker = { index: number; tick: number; kind: MarkerKind; label: string; uid?: string };
 
 export function playReplay(src: ReplaySource): ReplayRun {
-  const result = runBattle(src.party, src.enemies, src.seed, { rules: src.rules, frames: true });
+  const result = runBattle(src.party, src.enemies, src.seed, { rules: src.rules, frames: true, maxTicks: src.maxTicks });
   return { result, party: src.party, prefixLen: 0, fromTick: null, epochs: [{ start: 0, state: result.finalState }] };
 }
 
@@ -164,7 +168,7 @@ export function battleReady(party: CreatureInstance[], u: UnlockState): Creature
 export function resim(src: ReplaySource, base: ReplayRun, at: number, party: CreatureInstance[]): ReplayRun {
   const orig = base.result;
   const snap = snapshotFor(orig, at);
-  const re = runBattle(party, src.enemies, src.seed, { rules: src.rules, startFrom: snap, frames: true });
+  const re = runBattle(party, src.enemies, src.seed, { rules: src.rules, startFrom: snap, frames: true, maxTicks: src.maxTicks });
   const prefixLen = orig.log.findIndex((e) => e.tick > snap.tick);
   const keep = prefixLen < 0 ? orig.log.length : prefixLen;
   const result: BattleResult = {

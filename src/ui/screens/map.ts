@@ -3,6 +3,7 @@
 import { DIFFICULTIES, DUO, ENEMY_TYPES, enemyType, difficulty, type DifficultyId, type EnemyTypeId } from '../../data/expeditions';
 import { blueprint } from '../../data/registry';
 import { partyCap, weeklyAffix } from '../../game/expedition';
+import { difficultyLock } from '../../game/progression';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
 
@@ -16,7 +17,8 @@ export function mapScreen(nav: Nav): HTMLElement {
   const t = enemyType(pick.type);
   const d = difficulty(pick.difficulty);
   const boss = blueprint(t.bossId);
-  const cap = partyCap(pick);
+  const cap = Math.min(partyCap(pick), st.unlocks.partySize);
+  const lock = difficultyLock(st.tamer.rank, pick.difficulty);
   const count = st.party.length;
   const wideCells = st.party.filter((p) => p.cell.col >= d.gridCols).length;
   const clears = st.bossClears[t.bossId] ?? [];
@@ -24,6 +26,7 @@ export function mapScreen(nav: Nav): HTMLElement {
 
   let problem: string | null = null;
   if (!t.mvp) problem = `${t.name} expeditions arrive after the MVP`;
+  else if (lock) problem = `${d.name}: ${lock}`;
   else if (!count) problem = 'Place at least one creature on the Party tab';
   else if (count > cap) problem = `Party is ${count}/${cap}: bench ${count - cap} on the Party tab`;
   else if (wideCells) problem = `${d.name} uses a 3-column grid: move creatures out of the Flank column`;
@@ -65,13 +68,13 @@ export function mapScreen(nav: Nav): HTMLElement {
       'div',
       { class: 'chips', role: 'radiogroup', 'aria-label': 'Difficulty' },
       ...DIFFICULTIES.map((x) =>
-        chip(`${(st.bossClears[t.bossId] ?? []).includes(x.id) ? '✓ ' : ''}${x.name}`, x.id === pick.difficulty, () => { pick.difficulty = x.id; rerender(); }),
+        chip(`${(st.bossClears[t.bossId] ?? []).includes(x.id) ? '✓ ' : difficultyLock(st.tamer.rank, x.id) ? '🔒 ' : ''}${x.name}`, x.id === pick.difficulty, () => { pick.difficulty = x.id; rerender(); }, !!difficultyLock(st.tamer.rank, x.id)),
       ),
     ),
     h(
       'p',
       { class: 'hint' },
-      `Levels ${d.levels[0]}–${d.levels[1]} · ${d.enemies[0]}–${d.enemies[1]} enemies · party up to ${d.partyCap} · ${d.gridCols}-column grid`,
+      `Levels ${d.levels[0]}–${d.levels[1]} · ${d.enemies[0]}–${d.enemies[1]} enemies · party up to ${d.partyCap}${st.unlocks.partySize < d.partyCap ? ` (you can field ${st.unlocks.partySize})` : ''} · ${d.gridCols}-column grid`,
     ),
     h(
       'div',
@@ -86,7 +89,7 @@ export function mapScreen(nav: Nav): HTMLElement {
     h(
       'div',
       { class: 'panel toggles' },
-      toggle('Duo', `2 creatures, ${-DUO.enemyDelta} fewer enemy per fight, lower levels`, pick.duo, (v) => { pick.duo = v; rerender(); }),
+      toggle('Duo', `2 creatures, ${-DUO.enemyDelta} fewer enemy per fight, lower levels, a weaker boss. Clears count`, pick.duo, (v) => { pick.duo = v; rerender(); }),
       toggle('Auto-repeat', 'start again after the boss until a wipe', pick.autoRepeat, (v) => { pick.autoRepeat = v; }),
     ),
     h(

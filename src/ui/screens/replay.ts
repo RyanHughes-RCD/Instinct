@@ -158,7 +158,7 @@ export function replayScreen(nav: Nav): HTMLElement {
   renderChips();
 
   // ---------- creature panel
-  const isPlayer = (uid: string) => s.src.party.some((p) => p.uid === uid);
+  const isPlayer = (uid: string) => !s.src.readOnly && s.src.party.some((p) => p.uid === uid);
   const renderPanel = () => {
     panel.replaceChildren();
     const uid = s.selected;
@@ -272,8 +272,12 @@ export function replayScreen(nav: Nav): HTMLElement {
   const apply = () => {
     let n = 0;
     for (const [uid, habits] of s.draft) {
-      if (nav.store.creature(uid)) {
-        nav.store.setHabits(uid, habits);
+      const c = nav.store.creature(uid);
+      if (c) {
+        // The battle list starts with the Wild Habit, if any: that one stays separate.
+        const w = c.wildHabit;
+        const own = w && habits[0] && JSON.stringify(habits[0]) === JSON.stringify({ ...w, enabled: habits[0].enabled }) ? habits.slice(1) : habits;
+        nav.store.setHabits(uid, own);
         n++;
       }
     }
@@ -367,6 +371,6 @@ export function replayScreen(nav: Nav): HTMLElement {
     markers.length ? markerChips : h('p', { class: 'hint' }, 'No faints, Signals or boss mechanics in this fight.'),
     chips,
     panel,
-    h('div', { class: 'resim-bar' }, resimBtn),
+    !s.src.readOnly && h('div', { class: 'resim-bar' }, resimBtn),
   );
 }

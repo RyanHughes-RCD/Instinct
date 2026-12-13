@@ -273,3 +273,66 @@ button.link { all: unset; color: var(--accent); cursor: pointer; text-decoration
 .resim-bar button { flex: 1; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); }
 .replay-edit .habit-list { margin-top: 0; }
 .screen.replay { padding-bottom: 72px; }
+
+/* ---------- M5: progression, Den, onboarding */
+.block { display: block; }
+.badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+.bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 4px 0 8px; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+.small-btn { min-height: 36px; padding: 0 10px; font-size: 13px; }
+button.danger { border-color: rgba(224,122,95,0.6); color: #f0b0a0; }
+.coach { background: #2d2a22; border: 1px solid #6b5a3a; border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
+.coach p { margin: 4px 0 0; }
+.coach .controls { margin: 8px 0 0; }
+.starter-card { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 72px; margin: 8px 0; padding: 10px 12px; }
+.rank-head, .stat-row, .station-head { display: flex; align-items: center; gap: 8px; }
+.rank-head .muted, .stat-row .muted { margin-left: auto; }
+.station-head .small-btn { margin-left: auto; }
+.milestones { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.milestones li.locked { opacity: 0.6; }
+.shop { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.shop-item { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.panel.dev { margin-top: 12px; }
+.panel.dev summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.station { margin: 10px 0; }
+.station p { margin: 4px 0 8px; }
+.minis { display: flex; flex-wrap: wrap; gap: 6px; }
+.mini { min-height: 44px; padding: 0 8px 0 4px; gap: 6px; }
+.mini .token-art { width: 28px; height: 28px; font-size: 14px; }
+.mini.add { color: var(--accent); border-style: dashed; padding: 0 12px; }
+.eggs, .trips, .collection { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.egg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--panel-2); border-radius: 10px; padding: 6px 8px; }
+.egg-art { width: 34px; height: 40px; border-radius: 50% 50% 45% 45%; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+.egg-info { flex: 1; min-width: 140px; }
+.egg-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.coll-row { width: 100%; justify-content: flex-start; text-align: left; gap: 10px; padding: 4px 10px 4px 6px; }
+.coll-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.habit-card.wild { border-color: #4f7a9a; background: #1f2b33; margin-bottom: 8px; }
+.card-sheet .card-top { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.card-sheet p { margin: 6px 0; }
+.bond-note { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.presets { margin-top: 6px; }
+.preset { display: flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 10px; padding: 4px 4px 4px 10px; margin: 6px 0; }
+.preset > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Den scene: benched creatures wander; temperament changes the walk. */
+.den-scene {
+  position: relative; height: 170px; border-radius: var(--radius); overflow: hidden; margin: 4px 0 8px;
+  background: radial-gradient(ellipse at 50% 120%, #3a3020 0%, #22291f 55%, #182018 100%);
+  border: 1px solid var(--line);
+}
+.den-fire { position: absolute; left: 47%; bottom: 10px; font-size: 22px; animation: flicker 1.4s infinite alternate; }
+.den-nest { position: absolute; right: 8px; bottom: 8px; font-size: 22px; }
+.wanderer {
+  position: absolute; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 8px;
+  font: 700 15px ui-monospace, Menlo, monospace; color: #141914; border: none;
+  animation: wander ease-in-out infinite alternate;
+}
+.wanderer.t-stubborn { animation-name: shove; }
+.wanderer.t-curious { animation-name: poke; }
+@keyframes wander { 0% { transform: translate(0, 0); } 50% { transform: translate(28px, -4px); } 100% { transform: translate(-18px, 3px); } }
+@keyframes shove { 0%, 70% { transform: translate(0, 0); } 80% { transform: translate(12px, 0) rotate(8deg); } 100% { transform: translate(-6px, 0); } }
+@keyframes poke { 0% { transform: translate(0, 0); } 40% { transform: translate(-30px, 0); } 45% { transform: translate(-30px, -6px); } 100% { transform: translate(20px, 0); } }
+@keyframes flicker { from { opacity: 0.75; transform: scale(0.95); } to { opacity: 1; transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .wanderer, .den-fire { animation: none; } }

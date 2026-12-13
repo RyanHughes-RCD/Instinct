@@ -7,7 +7,8 @@ import {
   type ExpeditionParams, type ExpeditionState,
 } from '../src/game/expedition';
 import { exportSave, fromSave, importSave, toSave } from '../src/game/save';
-import { Store, initialState } from '../src/game/store';
+import { Store } from '../src/game/store';
+import { sandboxState } from '../src/game/dev';
 import { runBattle } from '../src/sim/battle';
 import { h } from './helpers';
 
@@ -210,8 +211,7 @@ describe('offline catch-up', () => {
   });
 
   it('the same save on two devices produces identical results', () => {
-    const store = new Store(initialState(T0));
-    store.setUnlocks({ ...store.state.unlocks, partySize: 3 });
+    const store = new Store(sandboxState(T0));
     expect(store.startExpedition({ type: 'undead', difficulty: 'veteran', duo: false, autoRepeat: true }, T0)).toBeNull();
     store.tick(T0 + 5 * MIN);
     const text = exportSave(toSave(store.state));
@@ -235,9 +235,10 @@ describe('offline catch-up', () => {
 
 describe('store', () => {
   it('banks Seeds and records first boss clears', () => {
-    const store = new Store(initialState(T0));
+    const store = new Store(sandboxState(T0));
     store.load({
       ...store.state,
+      bossClears: {},
       party: [{ uid: 'c-cragling', cell: { row: 0, col: 1 } }, { uid: 'c-sporeling', cell: { row: 2, col: 1 } }],
     });
     expect(store.startExpedition({ type: 'brutes', difficulty: 'novice', duo: false, autoRepeat: false }, T0)).toBeNull();
@@ -249,13 +250,15 @@ describe('store', () => {
     expect(store.state.expedition!.seedsEarned).toBe(s.seeds);
     expect(store.state.bossClears.ironhide_behemoth).toEqual(['novice']);
     expect(s.newClears).toEqual(['Novice']);
-    store.recall();
+    expect(s.eggsFound).toBeGreaterThanOrEqual(1); // a first clear always brings an egg
+    expect(store.state.unlocks.stage).toBe(2);
+    store.recall(T0 + 9 * 90_000);
     expect(store.state.expedition).toBeNull();
     expect(store.state.tamer.seeds).toBe(s.seeds);
   });
 
   it('the run uses a snapshot: editing habits later does not change it', () => {
-    const store = new Store(initialState(T0));
+    const store = new Store(sandboxState(T0));
     store.load({ ...store.state, party: [{ uid: 'c-cragling', cell: { row: 0, col: 1 } }, { uid: 'c-sporeling', cell: { row: 2, col: 1 } }] });
     store.startExpedition({ type: 'brutes', difficulty: 'novice', duo: false, autoRepeat: true }, T0);
     const before = structuredClone(store.state.expedition!.partySnapshot);

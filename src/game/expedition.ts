@@ -11,8 +11,11 @@ import type { BattleRules, Cell, CreatureInstance } from '../data/types';
 import { runBattle, type BattleResult } from '../sim/battle';
 import { isCellFree } from '../sim/grid';
 import { hash, nextFloat, type RngState } from '../sim/rng';
-import { grow } from '../sim/state';
+import { grow, speciesOf } from '../sim/state';
+import { BOSS_XP_MULT, enemyXp } from '../data/progression';
+import { rollEncounterEgg, type EggRoll } from './wild';
 import type { ReplaySource } from './replay';
+import { tutorialEnemies } from './onboarding';
 
 export type EncounterKind = 'fight' | 'rest' | 'boss';
 
@@ -26,6 +29,12 @@ export type EncounterResult = {
   won: boolean;
   ticks: number;
   seeds: number;
+  /** Creature XP the fight is worth (split across `party`); 0 for losses and rests. */
+  xp: number;
+  /** Creatures that fought (standing at the start). */
+  party: string[];
+  /** A wild egg found after a win. */
+  egg?: EggRoll;
 };
 
 export type ExpeditionParams = { type: EnemyTypeId; difficulty: DifficultyId; duo: boolean; autoRepeat: boolean };
@@ -48,6 +57,8 @@ export type ExpeditionState = ExpeditionParams & {
   results: EncounterResult[];
   /** Mythic weekly affix, fixed when the run starts. */
   affixId: string | null;
+  /** The onboarding run: its first fights are scripted (data/onboarding.ts). */
+  tutorial?: boolean;
 };
 
 export type EncounterPlan = {
@@ -68,7 +79,7 @@ export function partyCap(p: Pick<ExpeditionParams, 'difficulty' | 'duo'>): numbe
 }
 
 export function maxHpOf(inst: CreatureInstance): number {
-  return grow(blueprint(inst.speciesId).stats.hp, inst.level);
+  return grow(speciesOf(inst).stats.hp, inst.level);
 }
 
 /** The Mythic affix for the week containing `now`, if the difficulty has affixes. */
@@ -84,7 +95,7 @@ export function affixOf(e: Pick<ExpeditionState, 'affixId'>): AffixDef | null {
 
 /** Start a run. Returns an error message instead when the party doesn't fit. */
 export function startExpedition(
-  params: ExpeditionParams, party: CreatureInstance[], seed: number, now: number,
+  params: ExpeditionParams, party: CreatureInstance[], seed: number, now: number, tutorial = false,
 ): ExpeditionState | string {
   const t = enemyType(params.type);
   if (!t.mvp) return `${t.name} expeditions aren't available yet`;
@@ -108,10 +119,11 @@ export function startExpedition(
     completed: false,
     results: [],
     affixId: weeklyAffix(params.difficulty, now)?.id ?? null,
+    ...(tutorial ? { tutorial: true } : {}),
   };
 }
 
-function fullHp(party: CreatureInstance[]): Record<string, number> {
+export function fullHp(party: CreatureInstance[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const p of party) out[p.uid] = maxHpOf(p);
   return out;
@@ -174,6 +186,8 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   const affix = affixOf(e);
   const rules = affix ? { ...affix.rules } : {};
   if (kind === 'rest') return { index, run, slot, kind, seed, enemies: [], rules };
+  const scripted = e.tutorial ? tutorialEnemies(index) : null;
+  if (scripted) return { index, run, slot, kind, seed, enemies: scripted, rules };
 
   const r: RngState = { rng: hash(e.seed ^ 0x5eed5eed, index) | 0 };
   const t = enemyType(e.type);
@@ -181,13 +195,14 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   const scale = (lvl: number) => Math.max(1, e.duo ? Math.floor(lvl * DUO.levelMult) : lvl);
   const enemies: CreatureInstance[] = [];
   let n = 0;
-  const add = (speciesId: string, level: number, cell: Cell, extra?: CreatureInstance['extraMechanics'], hpPct?: number) => {
+  const add = (speciesId: string, level: number, cell: Cell, extra?: CreatureInstance['extraMechanics'], hpPct?: number, powerPct?: number) => {
     const sp = blueprint(speciesId);
     enemies.push({
       uid: `e${index}-${n++}`, speciesId, level, cell,
       habits: (sp.aiHabits ?? []).map((h) => ({ ...h })),
       extraMechanics: extra,
       hpPct,
+      ...(powerPct !== undefined && powerPct !== 100 ? { powerPct } : {}),
     });
   };
 
@@ -195,7 +210,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   let level: number;
   if (kind === 'boss') {
     const boss = blueprint(t.bossId);
-    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, d.bossHpPct);
+    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, Math.round(d.bossHpPct * (e.duo ? DUO.bossHpMult : 1)), Math.round(d.bossPowerPct * (e.duo ? DUO.bossPowerMult : 1)));
     level = scale(d.levels[1]); // adds come at the top of the band
     count = Math.max(0, d.bossAdds + (e.duo ? DUO.bossAddsDelta : 0));
   } else {
@@ -211,7 +226,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
     picks.push(pickWeighted(r, pool.length ? pool : t.table));
   }
   const cells = placeAll(r, picks, d.gridCols, enemies);
-  cells.forEach((cell, i) => add(picks[i].speciesId, level, cell));
+  cells.forEach((cell, i) => add(picks[i].speciesId, level, cell, undefined, undefined, Math.round(d.enemyPowerPct * (e.duo ? DUO.powerMult : 1))));
   return { index, run, slot, kind, seed, enemies, rules };
 }
 
@@ -257,6 +272,12 @@ export function encounterLabel(index: number): string {
   return `Run ${run} · encounter ${(index % EXPEDITION.slots) + 1}/${EXPEDITION.slots}`;
 }
 
+function xpFor(plan: EncounterPlan): number {
+  let xp = 0;
+  for (const en of plan.enemies) xp += enemyXp(en.level);
+  return plan.kind === 'boss' ? xp * BOSS_XP_MULT : xp;
+}
+
 function seedsFor(plan: EncounterPlan): number {
   let s = 0;
   for (const en of plan.enemies) s += EXPEDITION.seedsBase + EXPEDITION.seedsPerLevel * en.level;
@@ -274,14 +295,20 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
       const max = maxHpOf(p);
       next.hp[p.uid] = Math.min(max, (next.hp[p.uid] ?? 0) + Math.floor((max * EXPEDITION.restHealPct) / 100));
     }
-    result = { index: plan.index, run: plan.run, slot: plan.slot, kind: 'rest', won: true, ticks: 0, seeds: 0 };
+    result = { index: plan.index, run: plan.run, slot: plan.slot, kind: 'rest', won: true, ticks: 0, seeds: 0, xp: 0, party: [] };
     next.encountersCleared += 1;
   } else {
     const r = battleFor(e, plan);
     const won = r.winner === 'player';
     for (const c of r.finalState.combatants) if (c.side === 'player') next.hp[c.id] = c.alive ? c.hp : 0;
     const seeds = won ? seedsFor(plan) : 0;
-    result = { index: plan.index, run: plan.run, slot: plan.slot, kind: plan.kind, won, ticks: r.ticks, seeds };
+    const party = currentParty(e).map((p) => p.uid);
+    result = { index: plan.index, run: plan.run, slot: plan.slot, kind: plan.kind, won, ticks: r.ticks, seeds, xp: won ? xpFor(plan) : 0, party };
+    if (won) {
+      const level = Math.max(...plan.enemies.map((x) => x.level));
+      const egg = rollEncounterEgg({ rng: hash(e.seed ^ 0x0e66e66e, plan.index) }, e.type, level, plan.kind === 'boss');
+      if (egg) result.egg = egg;
+    }
     if (won) {
       next.encountersCleared += 1;
       next.seedsEarned += seeds;

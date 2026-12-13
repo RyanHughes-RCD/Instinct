@@ -1,11 +1,13 @@
-// Tamer tab: Seeds, boss clears, save export/import and reset. The unlock
-// steppers are dev controls until M5 derives them from rank and boss clears.
+// Tamer tab: rank and XP, rank milestones, the Unlock track, the Unlock Shop,
+// boss clears, save export/import and reset, and dev tools.
 
-import { DIFFICULTIES, ENEMY_TYPES } from '../../data/expeditions';
+import { DIFFICULTIES, ENEMY_TYPES, difficulty } from '../../data/expeditions';
+import { RANK_MILESTONES, STAGE_REQUIREMENTS } from '../../data/progression';
 import { blueprint } from '../../data/registry';
-import { UNLOCK_STAGES } from '../../data/unlocks';
+import { SHOP_ITEMS, UNLOCK_STAGES } from '../../data/unlocks';
+import { devAddSeeds, devClear, devRankUp, sandboxState } from '../../game/dev';
+import { rankProgress, shopOpen } from '../../game/progression';
 import { exportSave, fromSave, importSave, toSave } from '../../game/save';
-import { MAX_STAGE } from '../../game/unlocks';
 import { openSheet } from '../components/sheet';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
@@ -47,27 +49,78 @@ function importSheet(nav: Nav): void {
 
 export function tamerScreen(nav: Nav): HTMLElement {
   const { store } = nav;
-  const u = store.state.unlocks;
-  const stepper = (label: string, value: number, min: number, max: number, set: (n: number) => void) =>
-    h(
-      'div',
-      { class: 'stepper' },
-      h('span', {}, label),
-      h('button', { class: 'icon-btn', 'aria-label': `Lower ${label}`, disabled: value <= min, onclick: () => set(value - 1) }, '−'),
-      h('strong', { 'aria-live': 'polite' }, String(value)),
-      h('button', { class: 'icon-btn', 'aria-label': `Raise ${label}`, disabled: value >= max, onclick: () => set(value + 1) }, '+'),
-    );
+  const st = store.state;
+  const u = st.unlocks;
+  const prog = rankProgress(st.tamer.xp);
+  const pct = prog.need ? Math.round((100 * prog.into) / prog.need) : 100;
+  const apply = (f: (s: typeof st) => typeof st) => store.load(f(store.state));
+
+  const stageReq = (stage: number) => {
+    const r = STAGE_REQUIREMENTS[stage];
+    if (!r) return 'Start';
+    return r.bossClear ? `First ${difficulty(r.bossClear).name} boss clear` : `Tamer rank ${r.rank}`;
+  };
 
   return h(
     'section',
     { class: 'screen tamer' },
-    h('header', { class: 'screen-head' }, h('h1', {}, 'Tamer'), h('span', { class: 'muted small' }, `${store.state.tamer.seeds} Seeds`)),
+    h('header', { class: 'screen-head' }, h('h1', {}, 'Tamer'), h('span', { class: 'muted small' }, `${st.tamer.seeds} Seeds`)),
+    h(
+      'div',
+      { class: 'panel rank' },
+      h('div', { class: 'rank-head' }, h('strong', {}, `Rank ${prog.rank}`), h('span', { class: 'muted small' }, prog.need ? `${prog.into}/${prog.need} XP to rank ${prog.rank + 1}` : 'Max rank')),
+      h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('span', { style: `width:${pct}%` })),
+      h('p', { class: 'muted small' }, `Tamer XP comes from boss kills, first boss clears and first catches. Party ${u.partySize} · ${u.gridCols}-column grid · Unlock stage ${u.stage}.`),
+    ),
+    h('h4', {}, 'Rank milestones'),
+    h(
+      'ul',
+      { class: 'milestones' },
+      ...RANK_MILESTONES.map((m) => {
+        const reached = st.tamer.rank >= m.rank;
+        const pending = reached && m.partySize && st.unlocks.partySize < m.partySize.size;
+        return h('li', { class: reached ? 'unlocked' : 'locked' },
+          h('strong', {}, `${reached ? '✓' : '·'} Rank ${m.rank}`), h('span', { class: 'small' }, ` ${m.text}`),
+          pending && h('span', { class: 'warn-text small' }, ` · needs the first ${difficulty(m.partySize!.needsClear).name} clear`));
+      }),
+    ),
+    h('h4', {}, 'Unlock track'),
+    h(
+      'ol',
+      { class: 'stages' },
+      ...UNLOCK_STAGES.map((s) =>
+        h(
+          'li',
+          { class: s.stage <= u.stage ? 'unlocked' : 'locked' },
+          h('strong', {}, `${s.stage <= u.stage ? '✓' : '🔒'} ${s.name}`),
+          h('span', { class: 'muted small' }, ` · ${stageReq(s.stage)} · ${[...s.actions, ...s.effects].join(', ')}`),
+        ),
+      ),
+    ),
+    (u.extra?.length ?? 0) > 0 && h('p', { class: 'small' }, h('span', { class: 'muted' }, 'Unlocked early: '), (u.extra ?? []).join(', ')),
+    h('h4', {}, 'Unlock Shop'),
+    shopOpen(st.tamer.rank)
+      ? h(
+        'ul',
+        { class: 'shop' },
+        ...SHOP_ITEMS.map((item) => {
+          const owned = st.shop.includes(item.id);
+          return h('li', { class: 'panel shop-item' },
+            h('div', {}, h('strong', {}, item.name), h('div', { class: 'muted small' }, item.text)),
+            owned ? h('span', { class: 'win small' }, 'Owned')
+              : h('button', {
+                disabled: st.tamer.seeds < item.cost,
+                onclick: () => { const err = store.buyShop(item.id); toast(err ?? `${item.name} unlocked`); },
+              }, `${item.cost} Seeds`));
+        }),
+      )
+      : h('p', { class: 'hint' }, 'Opens at tamer rank 2.'),
     h('h4', {}, 'Boss clears'),
     h(
       'ul',
       { class: 'clears panel' },
       ...ENEMY_TYPES.filter((t) => t.mvp).map((t) => {
-        const have = store.state.bossClears[t.bossId] ?? [];
+        const have = st.bossClears[t.bossId] ?? [];
         return h('li', {}, h('span', {}, blueprint(t.bossId).name),
           h('span', { class: 'small' }, ...DIFFICULTIES.map((d) => h('span', { class: have.includes(d.id) ? 'win' : 'muted' }, ` ${have.includes(d.id) ? '✓' : '·'} ${d.name}`))));
       }),
@@ -78,32 +131,23 @@ export function tamerScreen(nav: Nav): HTMLElement {
       { class: 'controls' },
       h('button', { onclick: () => exportSheet(nav) }, 'Export'),
       h('button', { onclick: () => importSheet(nav) }, 'Import'),
-      h('button', { onclick: () => confirm('Start over? This deletes your save, including Seeds and any running expedition.') && store.reset(nav.now()) }, 'Reset'),
-    ),
-    h('h4', {}, 'Dev controls (until progression in M5)'),
-    h(
-      'div',
-      { class: 'panel' },
-      stepper('Unlock stage', u.stage, 1, MAX_STAGE, (n) => store.setUnlocks({ ...u, stage: n })),
-      stepper('Party size', u.partySize, 2, 5, (n) => store.setUnlocks({ ...u, partySize: n })),
-      stepper('Grid columns', u.gridCols, 3, 4, (n) => store.setUnlocks({ ...u, gridCols: n as 3 | 4 })),
+      h('button', { onclick: () => confirm('Start over? This deletes your save, including creatures, Seeds and any running expedition.') && store.reset(nav.now()) }, 'Reset'),
     ),
     h(
-      'ol',
-      { class: 'stages' },
-      ...UNLOCK_STAGES.map((s) =>
-        h(
-          'li',
-          { class: s.stage <= u.stage ? 'unlocked' : 'locked' },
-          h('strong', {}, `${s.stage <= u.stage ? '✓' : '🔒'} ${s.name}`),
-          h('span', { class: 'muted small' }, ` · ${s.unlockedBy} · ${[...s.actions, ...s.effects].join(', ')}`),
-        ),
+      'details',
+      { class: 'panel dev' },
+      h('summary', {}, 'Dev tools'),
+      h(
+        'div',
+        { class: 'controls wrap' },
+        h('button', { onclick: () => apply((s) => devAddSeeds(s, 1000)) }, '+1000 Seeds'),
+        h('button', { onclick: () => apply(devRankUp) }, 'Rank up'),
+        h('button', { onclick: () => apply((s) => devClear(s, 'novice')) }, 'Clear Novice'),
+        h('button', { onclick: () => apply((s) => devClear(s, 'veteran')) }, 'Clear Veteran'),
+        h('button', { onclick: () => apply((s) => devClear(s, 'heroic')) }, 'Clear Heroic'),
+        h('button', { onclick: () => confirm('Replace your game with the sandbox (every species at level 12)?') && store.load(sandboxState(nav.now())) }, 'Load sandbox'),
+        h('a', { class: 'btn', href: '#debug' }, 'Sim debug page'),
       ),
-    ),
-    h(
-      'div',
-      { class: 'controls' },
-      h('a', { class: 'btn', href: '#debug' }, 'Sim debug page'),
     ),
   );
 }

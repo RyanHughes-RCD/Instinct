@@ -20,3 +20,23 @@ export const UNLOCK_STAGES: UnlockStage[] = [
   { stage: 7, name: 'Raid mechanics', unlockedBy: 'Heroic boss', actions: ['interrupt'], effects: ['stunned', 'silenced'] },
   { stage: 8, name: 'Mastery', unlockedBy: 'Tamer rank 8–10', actions: ['emit_open', 'emit_retreat'], effects: ['shape_splash', 'shape_all', 'doom_cleanse'] },
 ];
+
+/** Unlock Shop (from tamer rank 2): param upgrades and a few early unlocks, paid in Seeds. */
+export type ShopItem = {
+  id: string;
+  name: string;
+  text: string;
+  cost: number;
+  /** Condition, target or action ids this item unlocks early. */
+  unlocks?: string[];
+  /** Percent params move in steps of 5 instead of 10. */
+  fineParams?: true;
+};
+
+export const SHOP_ITEMS: ShopItem[] = [
+  { id: 'fine_thresholds', name: 'Fine thresholds', text: 'HP % conditions move in steps of 5 instead of 10', cost: 300, fineParams: true },
+  { id: 'early_enemy_hp', name: 'Finisher', text: 'Unlock “Any enemy’s HP < X%” early', cost: 250, unlocks: ['enemy_hp_below'] },
+  { id: 'early_last_attacker', name: 'Grudge', text: 'Unlock the “Last attacker” target early', cost: 200, unlocks: ['last_attacker'] },
+  { id: 'early_turn_multiple', name: 'Rhythm', text: 'Unlock “My turn number is a multiple of N” early', cost: 400, unlocks: ['turn_multiple'] },
+  { id: 'early_self_no_status', name: 'Self-check', text: 'Unlock “I don’t have status S” early', cost: 400, unlocks: ['self_no_status'] },
+];
