@@ -1,5 +1,18 @@
-// M1: the app is a debug page for the simulator.
 import './style.css';
 import { mountBehemothDebug } from './debug/behemothPage';
+import { mountApp } from './ui/app';
 
-mountBehemothDebug(document.getElementById('app')!);
+const root = document.getElementById('app')!;
+
+function route(): void {
+  if (location.hash === '#debug') {
+    document.body.classList.add('debug');
+    mountBehemothDebug(root);
+  } else {
+    document.body.classList.remove('debug');
+    mountApp(root);
+  }
+}
+
+window.addEventListener('hashchange', route);
+route();

@@ -57,6 +57,10 @@ export const MOVES: MoveDef[] = [
   { id: 'crushing_blow', name: 'Crushing Blow', power: 34, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
   { id: 'cataclysm', name: 'Cataclysm', power: 0, element: 'neutral', kind: 'elemental', range: 'ranged', shape: 'all', side: 'enemy', chargeTurns: 3, effects: [{ type: 'percent_max_hp', percent: 60 }], stage: 1 },
   { id: 'star_lance', name: 'Star Lance', power: 22, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  // Practice enemy moves
+  { id: 'dummy_swat', name: 'Swat', power: 8, element: 'neutral', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'brute_smash', name: 'Smash', power: 24, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'star_bolt', name: 'Star Bolt', power: 20, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
   { id: 'grave_touch', name: 'Grave Touch', power: 24, element: 'bone', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
 ];
 

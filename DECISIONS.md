@@ -56,3 +56,34 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
 **Determinism**
 - The RNG state is one 32-bit integer inside `BattleState`, so snapshots restore it exactly. `restore()` can swap in new habits for re-sim.
 - `stateHash` is FNV-1a over tick, RNG, HP, charge, cells, statuses and charging state.
+
+## Milestone 2 (battle view, grid editor, Habit Editor)
+
+**Content and unlocks**
+- No expeditions exist yet, so the Expedition tab runs three fixed **practice fights** (`src/data/practice.ts`): Brute pair, Backline casters and Ironhide Behemoth. Their enemies are in `src/data/enemies.ts`. They use role `boss` (no player sub-role passives) without the `isBoss` flag.
+- Unlocks are a **stub** (`src/game/unlocks.ts`): unlock stage, party size and grid width, set by hand on the Tamer tab. The default is stage 7, party 3, 3×3, so the tank-swap habit can be written for the Behemoth. M5 replaces this with tamer rank and boss clears.
+- Signal stages: Rally and Charging at stage 6, Open and Retreat at stage 8. The design says all 4 arrive at rank 9; stage 8 is the closest stage.
+- Status params (for `ally_has_status` etc.) aren't gated by unlock stage yet. Every status can be picked.
+- The roster is one of each MVP species at level 12 with full Bond. Starting habits use only moves unlocked at the default stage. State is in memory only; saving arrives in M3.
+
+**Habits in battle**
+- When a party goes into a fight, any habit the editor flags as unable to fire (locked, wrong role, wrong target side, melee from the Back row, bad param) is switched off. So the warning "X has a habit that can't fire here" is true in the fight.
+- The sim's **default action** (no habit matched) still ignores unlocks. Sporeling can fall back to Spore Cloud before stage 8. Gating the default too is left for M5, when unlocks become real.
+
+**Grid editor**
+- Dropping a placed creature on another one swaps them. Dropping a benched creature on an occupied cell sends the occupant to the bench. Dropping a benched creature on an empty cell when the party is full is refused with a message.
+- Tap a benched creature, then a highlighted empty cell, to place it without dragging. Dragging works the same for touch and mouse (pointer events). Tokens in the Den strip scroll sideways and drag upward.
+- Warnings: no creature in the Front row; a Back-row creature with only melee moves; any creature with habits that can't fire where it stands.
+- The starting layout puts Cragling in the Back row on purpose. Its only attack is melee and its passive only works in Front, so the Brute pair times out. Moving it to the Front wins at tick 155. That is the M2 "done when" check, and it is a test.
+- Brute pair tuning: Highland Brute HP 150, ATK 24, SPD 8 at level 12.
+
+**Habit Editor**
+- The Instinct card is pinned on top, can't be edited and counts against the slot cap.
+- Pickers hide actions the creature's role can never use. The design's "Who can use what" table decides those, so they aren't shown as locked. Unlocked but unusable choices are greyed with the reason. Locked ones are listed last with the stage that unlocks them.
+- After changing the action, the target is kept if it still fits. Otherwise it switches to a sensible one: Itself for self actions, Lowest-HP ally for ally actions, Nearest enemy for attacks.
+- **Test** runs the current party (or the creature alone, if it isn't placed) against two training dummies for 120 ticks. It shows how often each habit fired, the damage dealt and the creature's log lines.
+
+**Battle view**
+- `runBattle(..., { frames: true })` records a compact board after every event. The canvas plays from those frames, so it never re-runs or alters the sim. Frames don't affect the result (tested).
+- Playback runs at 8 ticks per second at 1×. Events in the same tick are staggered slightly so each one is visible.
+- Placeholder art is a colored rounded square per element with the species' first letter. Real 32×32 sprites come in M6.

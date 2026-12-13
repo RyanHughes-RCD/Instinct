@@ -1,0 +1,12 @@
+import type { Store } from '../game/store';
+
+export type Tab = 'expedition' | 'party' | 'den' | 'map' | 'tamer';
+
+export type Nav = {
+  store: Store;
+  go(tab: Tab): void;
+  /** Open the Habit Editor for a creature, or close it with null. */
+  edit(uid: string | null): void;
+  /** Switch to the Expedition tab and run the selected fight. */
+  fight(): void;
+};

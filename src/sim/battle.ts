@@ -36,9 +36,45 @@ export type BattleResult = {
   snapshots: BattleSnapshot[];
   finalState: BattleState;
   timedOut: boolean;
+  /** With opts.frames: frames[0] is the start, frames[i + 1] is the state right after log[i]. */
+  frames?: Frame[];
 };
 
-export type BattleOpts = { maxTicks?: number; startFrom?: BattleSnapshot; snapshotEvery?: number };
+export type BattleOpts = {
+  maxTicks?: number;
+  startFrom?: BattleSnapshot;
+  snapshotEvery?: number;
+  /** Record a compact view of the board after every event (for the battle view). Doesn't affect the result. */
+  frames?: boolean;
+};
+
+export type FrameUnit = {
+  id: string;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  cell: { row: number; col: number };
+  statuses: { id: string; stacks: number; value: number }[];
+  charging: string | null;
+  tauntedBy: string | null;
+};
+export type Frame = { tick: number; units: FrameUnit[] };
+
+export function captureFrame(s: BattleState): Frame {
+  return {
+    tick: s.tick,
+    units: s.combatants.map((c) => ({
+      id: c.id,
+      hp: c.hp,
+      maxHp: c.maxHp,
+      alive: c.alive,
+      cell: { ...c.cell },
+      statuses: c.statuses.map((st) => ({ id: st.id, stacks: st.stacks, value: st.value })),
+      charging: c.charging ? c.charging.moveId : null,
+      tauntedBy: c.tauntedBy,
+    })),
+  };
+}
 
 const STUBBORN_CHANCE = 0.15;
 const CURIOUS_CHANCE = 0.1;
@@ -194,6 +230,7 @@ export function runBattle(
   const s = opts.startFrom ? restore(opts.startFrom, [...player, ...enemy]) : createState(player, enemy, seed);
   const log: LogEvent[] = [];
   const snapshots: BattleSnapshot[] = [];
+  const frames: Frame[] | undefined = opts.frames ? [captureFrame(s)] : undefined;
 
   while (!s.winner && s.tick < maxTicks) {
     if (s.tick % every === 0) snapshots.push(snapshot(s));
@@ -216,11 +253,12 @@ export function runBattle(
       if (s.winner) break;
       if (!c.alive || c.charge < CHARGE_TO_ACT) continue;
       act(s, c, log);
+      if (frames) frames.push(captureFrame(s));
     }
   }
   const timedOut = !s.winner;
   if (!s.winner) s.winner = 'enemy'; // a timeout counts as a loss for the player
-  return { winner: s.winner, ticks: s.tick, log, snapshots, finalState: s, timedOut };
+  return { winner: s.winner, ticks: s.tick, log, snapshots, finalState: s, timedOut, frames };
 }
 
 export { stateHash };

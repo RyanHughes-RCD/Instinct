@@ -1,0 +1,40 @@
+// The starting collection for M2: one of each MVP species. M5 replaces this
+// with starters, catching and hatching.
+
+import { moveDef } from '../data/moves';
+import { SPECIES } from '../data/species';
+import type { Cell, Habit, SpeciesDef } from '../data/types';
+import { DEFAULT_UNLOCKS } from './unlocks';
+
+export type OwnedCreature = { uid: string; speciesId: string; level: number; bond: number; habits: Habit[] };
+export type PartySlot = { uid: string; cell: Cell };
+
+export const START_LEVEL = 12;
+
+/** A simple starting habit list built from the species' own moves that are unlocked at `stage`. */
+export function defaultHabits(sp: SpeciesDef, stage = DEFAULT_UNLOCKS.stage): Habit[] {
+  const moves = sp.moves.map((id) => moveDef(id)!).filter((m) => m.stage <= stage);
+  const out: Habit[] = [];
+  const support = moves.find((m) => m.side === 'ally' && m.effects.some((e) => e.type === 'heal' || e.type === 'shield'));
+  if (support && sp.role === 'support') out.push({ condition: 'ally_hp_below', param: 60, target: 'lowest_hp_ally', action: support.id, enabled: true });
+  const attack = moves.find((m) => m.side === 'enemy' && m.power > 0 && !m.chargeTurns) ?? moves.find((m) => m.side === 'enemy');
+  if (attack) out.push({ condition: 'always', target: 'nearest_enemy', action: attack.id, enabled: true });
+  return out;
+}
+
+export function startingRoster(): OwnedCreature[] {
+  return SPECIES.map((sp) => ({ uid: `c-${sp.id}`, speciesId: sp.id, level: START_LEVEL, bond: 4, habits: defaultHabits(sp) }));
+}
+
+/**
+ * Starting layout. Cragling starts in the Back row on purpose: its attack is
+ * melee and its passive only works in Front, so the first fix a player makes
+ * is moving it to the Front row.
+ */
+export function startingParty(): PartySlot[] {
+  return [
+    { uid: 'c-bramblehorn', cell: { row: 0, col: 0 } },
+    { uid: 'c-cragling', cell: { row: 2, col: 1 } },
+    { uid: 'c-sporeling', cell: { row: 2, col: 2 } },
+  ];
+}

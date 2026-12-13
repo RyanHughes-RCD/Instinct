@@ -52,7 +52,7 @@ export function actionSide(action: ActionId): 'self' | 'ally' | 'enemy' {
   return m ? m.side : 'enemy';
 }
 
-export function canUseAction(c: CombatantState, action: ActionId): boolean {
+export function canUseAction(c: Pick<CombatantState, 'role' | 'subRole' | 'moves'>, action: ActionId): boolean {
   if (isShared(action)) {
     const p = ACTION_PERMISSIONS[action];
     return p.roles.includes(c.role) || p.subRoles.includes(c.subRole);
