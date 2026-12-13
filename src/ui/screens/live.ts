@@ -1,0 +1,240 @@
+// Live expedition view: progress dots, the timer to the next encounter, the
+// current encounter playing on the canvas, party HP, and the wipe card.
+
+import { EXPEDITION, difficulty, enemyType } from '../../data/expeditions';
+import { blueprint } from '../../data/registry';
+import {
+  affixOf, battleFor, encounterClock, encounterLabel, isOver, maxHpOf, planEncounter, wipeBattle,
+  type EncounterPlan, type ExpeditionState,
+} from '../../game/expedition';
+import type { BattleResult } from '../../sim/battle';
+import { formatEvent } from '../../sim/logFormat';
+import { BattleView } from '../battleCanvas';
+import { h, toast } from '../dom';
+import type { Nav } from '../nav';
+
+const view = new BattleView();
+/** Which battle the canvas holds: `${seed}:${index}` or `${seed}:wipe`. */
+let loadedKey = '';
+let loaded: BattleResult | null = null;
+let speed = 1;
+
+export function describePlan(plan: EncounterPlan): string {
+  if (plan.kind === 'rest') return `Rest stop · heals ${EXPEDITION.restHealPct}% (fainted creatures get up)`;
+  const counts = new Map<string, { n: number; level: number }>();
+  for (const e of plan.enemies) {
+    const name = blueprint(e.speciesId).name;
+    const c = counts.get(name);
+    counts.set(name, { n: (c?.n ?? 0) + 1, level: e.level });
+  }
+  const list = [...counts].map(([name, c]) => `${c.n > 1 ? `${c.n}× ` : ''}${name} (lv ${c.level})`).join(', ');
+  return `${plan.kind === 'boss' ? 'Boss: ' : ''}${list}`;
+}
+
+const fmtClock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function loadBattle(key: string, make: () => BattleResult): void {
+  if (loadedKey === key) return;
+  loadedKey = key;
+  loaded = make();
+  view.load(loaded);
+  view.setSpeed(speed);
+  view.play();
+}
+
+export function liveScreen(nav: Nav): HTMLElement {
+  const e = nav.store.state.expedition as ExpeditionState;
+  const t = enemyType(e.type);
+  const d = difficulty(e.difficulty);
+  const over = isOver(e);
+  const index = over && e.wipedOn !== undefined ? e.wipedOn : e.resolved;
+  const run = Math.floor(index / EXPEDITION.slots);
+  const runStart = run * EXPEDITION.slots;
+  const affix = affixOf(e);
+
+  // ---- progress dots for the current run
+  const byIndex = new Map(e.results.map((r) => [r.index, r]));
+  const dots = h(
+    'ol',
+    { class: 'dots', 'aria-label': `Run ${run + 1} progress` },
+    ...Array.from({ length: EXPEDITION.slots }, (_, slot) => {
+      const i = runStart + slot;
+      const r = byIndex.get(i);
+      const cls = r ? (r.kind === 'rest' ? 'rest' : r.won ? 'won' : 'lost') : i === e.resolved && !over ? 'now' : '';
+      const mark = slot === EXPEDITION.bossSlot ? 'B' : slot === EXPEDITION.restSlot ? 'R' : String(slot + 1);
+      return h('li', { class: `dot ${cls}`, title: encounterLabel(i) }, mark);
+    }),
+  );
+
+  // ---- timer bar
+  const barFill = h('div', { class: 'bar-fill' });
+  const barText = h('span', { class: 'small' });
+  const caption = h('div', { class: 'caption', 'aria-live': 'polite' });
+  const updateClock = () => {
+    if (over) {
+      barFill.style.width = '100%';
+      barText.textContent = e.completed ? 'Run complete' : `Wiped · ${encounterLabel(e.wipedOn!)}`;
+      return;
+    }
+    const c = encounterClock(e, nav.now());
+    barFill.style.width = `${Math.round((c.elapsed / c.total) * 100)}%`;
+    barText.textContent = `${encounterLabel(e.resolved)} · resolves in ${fmtClock(c.total - c.elapsed)}`;
+  };
+  updateClock();
+  const timer = setInterval(() => {
+    if (!barFill.isConnected) return clearInterval(timer);
+    updateClock();
+  }, 500);
+
+  // ---- canvas: play the encounter that is in progress (or the wipe)
+  let planText = '';
+  if (!over) {
+    const plan = planEncounter(e, e.resolved);
+    planText = describePlan(plan);
+    if (plan.kind === 'rest') {
+      loadedKey = '';
+      loaded = null;
+      view.clear();
+      caption.textContent = 'The party rests at camp.';
+    } else {
+      loadBattle(`${e.seed}:${e.resolved}`, () => battleFor(e, plan, true));
+    }
+  } else if (e.wipedOn !== undefined && loadedKey !== `${e.seed}:wipe`) {
+    view.clear();
+    loaded = null;
+    loadedKey = '';
+    caption.textContent = 'Press “Watch the wipe” to replay the last fight.';
+  }
+  view.onEvent = (_i, ev) => {
+    if (loaded) caption.textContent = ev ? formatEvent(ev, loaded.finalState) : 'Fight start';
+  };
+  view.onEnd = null;
+
+  const speedBtns = [1, 2, 4].map((n) =>
+    h('button', {
+      class: 'seg', 'aria-pressed': String(speed === n),
+      onclick: () => {
+        speed = n;
+        view.setSpeed(n);
+        speedBtns.forEach((b, i) => b.setAttribute('aria-pressed', String([1, 2, 4][i] === n)));
+      },
+    }, `${n}×`),
+  );
+
+  // ---- party HP
+  const party = h(
+    'ul',
+    { class: 'hp-list' },
+    ...e.partySnapshot.map((p) => {
+      const max = maxHpOf(p);
+      const hp = e.hp[p.uid] ?? 0;
+      const pct = Math.round((hp / max) * 100);
+      return h(
+        'li',
+        { class: hp > 0 ? '' : 'fainted' },
+        h('span', { class: 'hp-name' }, p.name ?? blueprint(p.speciesId).name),
+        h('div', { class: 'hp-bar', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(max), 'aria-valuenow': String(hp) },
+          h('div', { class: `hp-fill${pct < 35 ? ' low' : ''}`, style: `width:${pct}%` })),
+        h('span', { class: 'small muted' }, hp > 0 ? `${hp}/${max}` : 'Fainted'),
+      );
+    }),
+  );
+
+  // ---- actions and end cards
+  const recall = () => {
+    if (confirm('Recall the party? The run ends here; Seeds already earned are kept.')) {
+      nav.store.recall();
+      loadedKey = '';
+      view.clear();
+    }
+  };
+  const again = () => {
+    const err = nav.store.startExpedition({ type: e.type, difficulty: e.difficulty, duo: e.duo, autoRepeat: e.autoRepeat }, nav.now());
+    if (err) toast(err);
+  };
+  let card: HTMLElement | null = null;
+  if (e.wipedOn !== undefined) {
+    const plan = planEncounter(e, e.wipedOn);
+    card = h(
+      'div',
+      { class: 'panel end-card loss-card' },
+      h('strong', { class: 'loss' }, `Wiped on ${encounterLabel(e.wipedOn)}`),
+      h('p', { class: 'small' }, describePlan(plan)),
+      plan.kind === 'boss' && h('p', { class: 'small muted' }, `Hint: ${t.bossAnswer}`),
+      h(
+        'div',
+        { class: 'controls' },
+        h('button', {
+          class: 'primary',
+          onclick: () => {
+            const w = wipeBattle(e);
+            if (!w) return toast('This wipe can’t be replayed');
+            loadedKey = '';
+            loadBattle(`${e.seed}:wipe`, () => w.result);
+            view.restart();
+            view.play();
+          },
+        }, 'Watch the wipe'),
+        h('button', { onclick: () => nav.go('party') }, 'Edit party'),
+        h('button', { onclick: again }, 'Try again'),
+        h('button', { onclick: () => nav.store.recall() }, 'Dismiss'),
+      ),
+    );
+  } else if (e.completed) {
+    card = h(
+      'div',
+      { class: 'panel end-card' },
+      h('strong', { class: 'win' }, `${blueprint(e.bossId).name} defeated!`),
+      h('p', { class: 'small' }, `Run complete · ${e.seedsEarned} Seeds earned`),
+      h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: again }, 'Go again'), h('button', { onclick: () => nav.store.recall() }, 'Done')),
+    );
+  }
+
+  const recent = e.results.slice(-6).reverse();
+
+  return h(
+    'section',
+    { class: 'screen expedition live' },
+    h(
+      'header',
+      { class: 'screen-head' },
+      h('h1', {}, `${t.name} · ${d.name}`),
+      h('span', { class: 'muted small' }, `${e.duo ? 'Duo · ' : ''}${e.autoRepeat ? 'Auto-repeat · ' : ''}Run ${run + 1}`),
+    ),
+    affix && h('p', { class: 'hint' }, `${affix.name}: ${affix.description}`),
+    dots,
+    h('div', { class: 'timer' }, h('div', { class: 'bar' }, barFill), barText),
+    !over && h('p', { class: 'hint now-text' }, planText),
+    card,
+    h('div', { class: 'battle-wrap' }, view.canvas),
+    caption,
+    h(
+      'div',
+      { class: 'controls' },
+      h('div', { class: 'segs', role: 'group', 'aria-label': 'Speed' }, ...speedBtns),
+      h('button', { class: 'icon-btn', 'aria-label': 'Replay', title: 'Replay', onclick: () => view.hasBattle && view.restart() }, '⟲'),
+      h('button', { class: 'icon-btn', 'aria-label': 'Skip to end', title: 'Skip to end', onclick: () => view.hasBattle && view.skipToEnd() }, '⏭'),
+      !over && h('button', { class: 'recall', onclick: recall }, 'Recall'),
+    ),
+    party,
+    h(
+      'p',
+      { class: 'small muted' },
+      `Seeds this expedition: ${e.seedsEarned} · encounters cleared: ${e.encountersCleared} · runs completed: ${e.runsCompleted}`,
+    ),
+    recent.length > 0 && h('h4', {}, 'Recent'),
+    recent.length > 0 && h(
+      'ul',
+      { class: 'recent' },
+      ...recent.map((r) =>
+        h('li', {},
+          h('span', {}, encounterLabel(r.index)),
+          h('span', { class: r.kind === 'rest' ? 'muted' : r.won ? 'win' : 'loss' },
+            r.kind === 'rest' ? 'Rested' : r.won ? `${r.kind === 'boss' ? 'Boss down' : 'Won'} +${r.seeds}` : 'Wiped')),
+      ),
+    ),
+  );
+}

@@ -1,0 +1,271 @@
+// Battle state: plain JSON-safe data so it can be snapshotted, hashed and restored.
+
+import { BOND_NUMBERS, BOND_SIZE } from '../data/families';
+import { GROWTH_PER_LEVEL } from '../data/elements';
+import { blueprint } from '../data/registry';
+import type {
+  BattleRules, BossMechanic, Cell, CreatureInstance, ElementId, FamilyId, Habit, MindId, RoleId, SignalId,
+  StatusId, SubRoleId, TargetId, Temperament,
+} from '../data/types';
+import { hashString } from './rng';
+
+export type Side = 'player' | 'enemy';
+
+export type StatusInstance = {
+  id: StatusId;
+  /** Remaining turns of the affected creature; null = until removed. */
+  turns: number | null;
+  stacks: number;
+  /** Shield amount, etc. */
+  value: number;
+  sourceId?: string;
+};
+
+export type ChargingState = { moveId: string; turnsLeft: number; target: TargetId; targetIds: string[]; habitIndex: number | null };
+
+export type CombatantState = {
+  id: string;
+  side: Side;
+  index: number;
+  speciesId: string;
+  name: string;
+  level: number;
+  role: RoleId;
+  subRole: SubRoleId;
+  family: FamilyId;
+  element: ElementId;
+  temperament: Temperament;
+  mind?: MindId;
+  isBoss: boolean;
+  mechanics: BossMechanic[];
+  size: { rows: number; cols: number };
+  cell: Cell;
+  moves: string[];
+  habits: Habit[];
+  /** Number of pinned Instinct habits at the top of `habits`. */
+  instinctCount: number;
+  maxHp: number;
+  hp: number;
+  atk: number;
+  mag: number;
+  def: number;
+  spd: number;
+  charge: number;
+  alive: boolean;
+  turn: number;
+  statuses: StatusInstance[];
+  charging: ChargingState | null;
+  /** Set on a creature that has been taunted: who it must attack. */
+  tauntedBy: string | null;
+  lastAttackerId: string | null;
+  heard: { signal: SignalId; senderId: string }[];
+  /** Has used its revive_once mechanic. */
+  revived: boolean;
+};
+
+export type BattleState = {
+  tick: number;
+  rng: number;
+  combatants: CombatantState[];
+  cols: Record<Side, number>;
+  bonds: Record<Side, FamilyId[]>;
+  lastFired: Record<Side, { habit: Habit; actorId: string } | null>;
+  reviveUsed: Record<Side, boolean>;
+  fainted: Record<Side, number>;
+  winner: Side | null;
+  rules: BattleRules;
+  /** Counter for ids of spawned creatures. */
+  spawned: number;
+};
+
+export type BattleSnapshot = { tick: number; state: BattleState };
+
+export function grow(base: number, level: number): number {
+  return Math.floor(base * (1 + GROWTH_PER_LEVEL * (level - 1)));
+}
+
+/** Habit slots for an instance: min(slotCap, 2 + bond); a missing bond means the species cap. */
+export function slotsFor(inst: CreatureInstance): number {
+  const sp = blueprint(inst.speciesId);
+  if (sp.isBoss) return Infinity;
+  const bond = inst.bond ?? 4;
+  return Math.min(sp.slotCap, 2 + bond);
+}
+
+/** Effective habit list: the Instinct pinned on top, then the creature's own habits, cut to its slots. */
+export function buildHabits(inst: CreatureInstance): { habits: Habit[]; instinctCount: number } {
+  const sp = blueprint(inst.speciesId);
+  const pinned = sp.instinct ? [sp.instinct] : [];
+  const slots = slotsFor(inst);
+  const own = inst.habits.slice(0, Math.max(0, slots - pinned.length));
+  return { habits: [...pinned, ...own].map((h) => ({ ...h })), instinctCount: pinned.length };
+}
+
+function familyBonds(instances: CreatureInstance[]): FamilyId[] {
+  const counts = new Map<FamilyId, number>();
+  for (const i of instances) {
+    const f = blueprint(i.speciesId).family;
+    if (f === 'boss') continue;
+    counts.set(f, (counts.get(f) ?? 0) + 1);
+  }
+  const out: FamilyId[] = [];
+  for (const [f, n] of counts) if (n >= BOND_SIZE) out.push(f);
+  return out.sort();
+}
+
+export function makeCombatant(inst: CreatureInstance, side: Side, index: number, bonds: FamilyId[]): CombatantState {
+  const sp = blueprint(inst.speciesId);
+  const s = sp.stats;
+  let atk = grow(s.atk, inst.level);
+  let mag = grow(s.mag, inst.level);
+  let def = grow(s.def, inst.level);
+  let spd = grow(s.spd, inst.level);
+  if (sp.temperament === 'stubborn') {
+    atk = Math.floor(atk * 1.1);
+    mag = Math.floor(mag * 1.1);
+  }
+  if (sp.temperament === 'curious') spd = Math.floor(spd * 1.1);
+  if (bonds.includes('golemforged')) def = Math.floor(def * (1 + BOND_NUMBERS.golemforgedDef));
+  const maxHp = Math.max(1, Math.floor((grow(s.hp, inst.level) * (inst.hpPct ?? 100)) / 100));
+  const { habits, instinctCount } = buildHabits(inst);
+  return {
+    id: inst.uid,
+    side,
+    index,
+    speciesId: sp.id,
+    name: inst.name ?? sp.name,
+    level: inst.level,
+    role: sp.role,
+    subRole: sp.subRole,
+    family: sp.family,
+    element: sp.element,
+    temperament: sp.temperament,
+    mind: sp.mind,
+    isBoss: !!sp.isBoss,
+    mechanics: [...(sp.mechanics ?? []), ...(inst.extraMechanics ?? [])].map((m) => ({ ...m })) as BossMechanic[],
+    size: sp.size ? { ...sp.size } : { rows: 1, cols: 1 },
+    cell: { ...inst.cell },
+    moves: [...sp.moves],
+    habits,
+    instinctCount,
+    maxHp,
+    hp: inst.hp === undefined ? maxHp : Math.max(1, Math.min(maxHp, inst.hp)),
+    atk,
+    mag,
+    def,
+    spd,
+    charge: 0,
+    alive: true,
+    turn: 0,
+    statuses: [],
+    charging: null,
+    tauntedBy: null,
+    lastAttackerId: null,
+    heard: [],
+    revived: false,
+  };
+}
+
+function gridCols(instances: CreatureInstance[]): number {
+  for (const i of instances) {
+    const sp = blueprint(i.speciesId);
+    const right = i.cell.col + (sp.size?.cols ?? 1) - 1;
+    if (right >= 3) return 4;
+  }
+  return 3;
+}
+
+export function createState(player: CreatureInstance[], enemy: CreatureInstance[], seed: number, rules: BattleRules = {}): BattleState {
+  const seen = new Set<string>();
+  for (const i of [...player, ...enemy]) {
+    if (seen.has(i.uid)) throw new Error(`Duplicate creature uid: ${i.uid}`);
+    seen.add(i.uid);
+  }
+  const bonds = { player: familyBonds(player), enemy: familyBonds(enemy) };
+  const combatants = [
+    ...player.map((p, i) => makeCombatant(p, 'player', i, bonds.player)),
+    ...enemy.map((e, i) => makeCombatant(e, 'enemy', player.length + i, bonds.enemy)),
+  ];
+  if (rules.enemyShield) {
+    for (const c of combatants) {
+      if (c.side === 'enemy') c.statuses.push({ id: 'shielded', turns: null, stacks: 1, value: rules.enemyShield });
+    }
+  }
+  return {
+    tick: 0,
+    rng: seed | 0,
+    combatants,
+    cols: { player: gridCols(player), enemy: gridCols(enemy) },
+    bonds,
+    lastFired: { player: null, enemy: null },
+    reviveUsed: { player: false, enemy: false },
+    fainted: { player: 0, enemy: 0 },
+    winner: null,
+    rules: { ...rules },
+    spawned: 0,
+  };
+}
+
+export function cloneState(s: BattleState): BattleState {
+  return JSON.parse(JSON.stringify(s)) as BattleState;
+}
+
+export function snapshot(s: BattleState): BattleSnapshot {
+  return { tick: s.tick, state: cloneState(s) };
+}
+
+/** Restore a snapshot, optionally replacing habits (for "edit habits and re-sim"). */
+export function restore(snap: BattleSnapshot, habitsFrom?: CreatureInstance[]): BattleState {
+  const s = cloneState(snap.state);
+  if (habitsFrom) {
+    for (const inst of habitsFrom) {
+      const c = s.combatants.find((x) => x.id === inst.uid);
+      if (!c) continue;
+      const { habits, instinctCount } = buildHabits(inst);
+      c.habits = habits;
+      c.instinctCount = instinctCount;
+    }
+  }
+  return s;
+}
+
+export function stateHash(s: BattleState): string {
+  let str = `${s.tick}|${s.rng}|${s.winner ?? '-'}`;
+  for (const c of s.combatants) {
+    str += `|${c.id}:${c.hp}:${c.charge}:${c.cell.row},${c.cell.col}:${c.alive ? 1 : 0}:${c.tauntedBy ?? ''}:`;
+    for (const st of c.statuses) str += `${st.id}.${st.turns}.${st.stacks}.${st.value};`;
+    if (c.charging) str += `C${c.charging.moveId}.${c.charging.turnsLeft}`;
+    if (c.revived) str += 'R';
+  }
+  return hashString(str);
+}
+
+// ---- small helpers shared by the sim ----
+
+export function living(s: BattleState, side: Side): CombatantState[] {
+  return s.combatants.filter((c) => c.alive && c.side === side);
+}
+
+export function other(side: Side): Side {
+  return side === 'player' ? 'enemy' : 'player';
+}
+
+export function byId(s: BattleState, id: string): CombatantState | undefined {
+  return s.combatants.find((c) => c.id === id);
+}
+
+export function getStatus(c: CombatantState, id: StatusId): StatusInstance | undefined {
+  return c.statuses.find((st) => st.id === id);
+}
+
+export function hasStatus(c: CombatantState, id: StatusId): boolean {
+  return c.statuses.some((st) => st.id === id);
+}
+
+export function removeStatus(c: CombatantState, id: StatusId): void {
+  c.statuses = c.statuses.filter((st) => st.id !== id);
+}
+
+export function hpPct(c: CombatantState): number {
+  return (c.hp / c.maxHp) * 100;
+}
