@@ -16,6 +16,8 @@ export function sandboxState(now = 0): GameState {
     ...base,
     tamer: { rank: 6, xp: RANK_XP[5], seeds: 0 },
     roster,
+    // One of every species, with room to spare for hatching.
+    den: { ...base.den, capacity: Math.max(base.den.capacity, roster.length + 10) },
     party: startingParty(),
     bossClears: { ironhide_behemoth: ['novice', 'veteran', 'heroic'] },
     bestiary: Object.fromEntries(roster.map((c) => [c.speciesId, { seen: true, caught: true }])),

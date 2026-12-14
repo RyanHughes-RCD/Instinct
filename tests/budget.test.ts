@@ -12,9 +12,9 @@ export function target(slotCap: number): number {
 }
 
 describe('species budget', () => {
-  it('ships exactly the 16 MVP species', () => {
-    expect(SPECIES).toHaveLength(16);
-    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(16);
+  it('ships the 16 MVP species plus the 16 from M7, with unique ids', () => {
+    expect(SPECIES).toHaveLength(32);
+    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(32);
   });
 
   for (const sp of SPECIES) {
