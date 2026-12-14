@@ -5,12 +5,12 @@
 import type { EnemyTypeId } from './expeditions';
 import type { Habit, Rarity } from './types';
 
-/** Catchable species per biome (4–6 each); every MVP species lives somewhere. */
+/** Catchable species per biome (9 each since M7); every species lives somewhere. */
 export const WILD_BIOMES: Record<EnemyTypeId, string[]> = {
-  brutes: ['cragling', 'bramblehorn', 'pyrrhox', 'riptusk', 'ossuary_hound'],
-  swarm: ['cindermite', 'mantiss', 'sporeling', 'grimskull', 'thornvine'],
-  arcanists: ['wispwick', 'emberwyrm', 'hushfin', 'echobat', 'mantiss'],
-  undead: ['ossuary_hound', 'grimskull', 'driplet', 'wispwick', 'mimicrate'],
+  brutes: ['cragling', 'bramblehorn', 'pyrrhox', 'riptusk', 'ossuary_hound', 'geodeshell', 'moldmaw', 'thunderwyvern', 'kettlebrute'],
+  swarm: ['cindermite', 'mantiss', 'sporeling', 'grimskull', 'thornvine', 'glassfly', 'lunamoth', 'glowcap_snail', 'magmoss'],
+  arcanists: ['wispwick', 'emberwyrm', 'hushfin', 'echobat', 'mantiss', 'frostdrake', 'stormote', 'cogscarab', 'lunahare'],
+  undead: ['ossuary_hound', 'grimskull', 'driplet', 'wispwick', 'mimicrate', 'vertebrake', 'ribcrab', 'krakling', 'kitsuneko'],
   constructs: [],
   tricksters: [],
 };

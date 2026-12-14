@@ -53,6 +53,56 @@ export const MOVES: MoveDef[] = [
   { id: 'screech', name: 'Screech', power: 8, element: 'stone', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'interrupt' }], stage: 7 },
   { id: 'rally_cry', name: 'Rally Cry', power: 0, element: 'stone', kind: 'elemental', range: 'ranged', shape: 'all', side: 'ally', effects: [{ type: 'status', status: 'rallied' }], stage: 8 },
 
+  // ---- M7 species --------------------------------------------------
+  // Frostdrake (Caster): a 2-turn single-target nuke for bosses.
+  { id: 'frost_breath', name: 'Frost Breath', power: 22, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'glacier_lance', name: 'Glacier Lance', power: 70, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', chargeTurns: 2, effects: [], stage: 3 },
+  // Thunderwyvern (Striker): a 1-turn charged dive that reaches any row.
+  { id: 'talon_rake', name: 'Talon Rake', power: 22, element: 'ember', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'storm_dive', name: 'Storm Dive', power: 48, element: 'ember', kind: 'physical', range: 'melee', reachAny: true, shape: 'single', side: 'enemy', chargeTurns: 1, effects: [], stage: 3 },
+  // Geodeshell (Warden): shields a whole row of allies.
+  { id: 'shell_ram', name: 'Shell Ram', power: 20, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'geode_wall', name: 'Geode Wall', power: 0, element: 'stone', kind: 'physical', range: 'ranged', shape: 'row', side: 'ally', effects: [{ type: 'shield', amount: 14 }], stage: 5 },
+  // Cogscarab (Tactician): a small Shield on the whole party.
+  { id: 'gear_toss', name: 'Gear Toss', power: 14, element: 'stone', kind: 'physical', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'spring_guard', name: 'Spring Guard', power: 0, element: 'stone', kind: 'physical', range: 'ranged', shape: 'all', side: 'ally', effects: [{ type: 'shield', amount: 10 }], stage: 8 },
+  // Vertebrake (Skirmisher): roots its target, so it can't Swap away.
+  { id: 'spine_whip', name: 'Spine Whip', power: 18, element: 'bone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'coil_crush', name: 'Coil Crush', power: 18, element: 'bone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'rooted' }], stage: 4 },
+  // Ribcrab (Brawler): a melee hit that strips a buff.
+  { id: 'pincer', name: 'Pincer', power: 22, element: 'bone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'crack_shell', name: 'Crack Shell', power: 18, element: 'bone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [{ type: 'strip_buff' }], stage: 1 },
+  // Moldmaw (Brawler): melee that often poisons.
+  { id: 'mold_bash', name: 'Mold Bash', power: 22, element: 'moss', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'rot_tusk', name: 'Rot Tusk', power: 20, element: 'moss', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'poisoned', chance: 0.6 }], stage: 4 },
+  // Glowcap Snail (Mender): a small heal on the whole party.
+  { id: 'slime_spit', name: 'Slime Spit', power: 14, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'lumen_bloom', name: 'Lumen Bloom', power: 0, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'all', side: 'ally', effects: [{ type: 'heal', power: 6 }], stage: 8 },
+  // Lunamoth (Hexer): marks a target Exposed (+50% damage taken).
+  { id: 'dust_wing', name: 'Dust Wing', power: 14, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'moonmark', name: 'Moonmark', power: 6, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'exposed' }], stage: 4 },
+  // Glassfly (Tactician): a coin-flip Stun.
+  { id: 'prism_flash', name: 'Prism Flash', power: 14, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'dazzle', name: 'Dazzle', power: 6, element: 'radiant', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'status', status: 'stunned', chance: 0.5 }], stage: 7 },
+  // Magmoss (Bulwark): Shield plus thorns on itself or an ally.
+  { id: 'magma_fist', name: 'Magma Fist', power: 20, element: 'ember', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'molten_hide', name: 'Molten Hide', power: 0, element: 'ember', kind: 'physical', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'shield', amount: 15 }, { type: 'status', status: 'thorned' }], stage: 5 },
+  // Stormote (Caster): an instant Splash that may Stun.
+  { id: 'jolt', name: 'Jolt', power: 20, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'thunderclap', name: 'Thunderclap', power: 26, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'splash', side: 'enemy', effects: [{ type: 'status', status: 'stunned', chance: 0.25 }], stage: 8 },
+  // Krakling (Warden): drags a Back-row enemy to the Front.
+  { id: 'tentacle_slap', name: 'Tentacle Slap', power: 22, element: 'tide', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'deep_grab', name: 'Deep Grab', power: 16, element: 'tide', kind: 'physical', range: 'ranged', shape: 'single', side: 'enemy', effects: [{ type: 'pull_front' }], stage: 3 },
+  // Lunahare (Mender): a heal that also speeds the ally up.
+  { id: 'moon_salve', name: 'Moon Salve', power: 0, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'heal', power: 11 }], stage: 2 },
+  { id: 'quickening', name: 'Quickening', power: 0, element: 'moss', kind: 'elemental', range: 'ranged', shape: 'single', side: 'ally', effects: [{ type: 'heal', power: 6 }, { type: 'charge_gift', amount: 25 }], stage: 6 },
+  // Kitsuneko (Hexer): Burns a Splash.
+  { id: 'foxflame', name: 'Foxflame', power: 16, element: 'ember', kind: 'elemental', range: 'ranged', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'foxfire_ring', name: 'Foxfire Ring', power: 10, element: 'ember', kind: 'elemental', range: 'ranged', shape: 'splash', side: 'enemy', effects: [{ type: 'status', status: 'burned', chance: 0.6 }], stage: 8 },
+  // Kettlebrute (Bulwark): scalds the enemy Front row.
+  { id: 'lid_slam', name: 'Lid Slam', power: 20, element: 'tide', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
+  { id: 'boil_over', name: 'Boil Over', power: 14, element: 'tide', kind: 'elemental', range: 'ranged', shape: 'row', side: 'enemy', effects: [{ type: 'status', status: 'burned', chance: 0.5 }], stage: 4 },
+
   // Boss moves
   { id: 'crushing_blow', name: 'Crushing Blow', power: 34, element: 'stone', kind: 'physical', range: 'melee', shape: 'single', side: 'enemy', effects: [], stage: 1 },
   { id: 'cataclysm', name: 'Cataclysm', power: 0, element: 'neutral', kind: 'elemental', range: 'ranged', shape: 'all', side: 'enemy', chargeTurns: 3, effects: [{ type: 'percent_max_hp', percent: 60 }], stage: 1 },

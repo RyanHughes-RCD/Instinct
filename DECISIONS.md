@@ -286,3 +286,38 @@ Where DESIGN.md was ambiguous, the simplest option was picked and noted here.
   - Veteran is a cliff. Mid-band clear rates are low (0–42%), but every type clears at level 15, where evolution gives +20%.
   - Heroic Swarm and Mythic Arcanists are easy for the ideal team; real teams will be less tuned.
   - Novice Arcanists and Undead are the hardest first runs (31–33% at level 6), as DESIGN.md intends ("Supports without Cleanse unlocked struggle"). The Novice clear needed for progression comes from Brutes or Swarm.
+
+## Milestone 7 (more species)
+
+DESIGN.md ends at M6; "more families' species" is the first out-of-scope item, and the user asked for it next.
+
+**16 new species, 32 in all.** One or two per family, using DESIGN.md's example names where it had them. Every family now has at least three species, and every sub-role has three or four.
+
+| Species | Family | Element | Sub-role | Slots | Rarity | Signature (second move) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Frostdrake | Wyrmkin | Tide | Caster | 3 | Rare | Glacier Lance: 2-turn charge, big single-target hit |
+| Thunderwyvern | Wyrmkin | Ember | Striker | 3 | Common | Storm Dive: 1-turn charged melee that reaches any row |
+| Geodeshell | Golemforged | Stone | Warden | 3 | Common | Geode Wall: Shield 14 on a whole row of allies |
+| Cogscarab | Golemforged | Stone | Tactician | 6 | Rare | Spring Guard: Shield 10 on the whole party |
+| Vertebrake | Bonebound | Bone | Skirmisher | 4 | Rare | Coil Crush: melee that Roots |
+| Ribcrab | Bonebound | Bone | Brawler | 3 | Common | Crack Shell: melee that strips a buff |
+| Moldmaw | Mycelial | Moss | Brawler | 2 | Rare | Rot Tusk: melee, 60% Poison. Instinct: enemy < 30% → Rot Tusk |
+| Glowcap Snail | Mycelial | Moss | Mender | 3 | Common | Lumen Bloom: small heal on the whole party |
+| Lunamoth | Chitin | Tide | Hexer | 4 | Rare | Moonmark: Exposed (+50% damage taken) |
+| Glassfly | Chitin | Stone | Tactician | 5 | Common | Dazzle: 50% Stun |
+| Magmoss | Elemental | Ember | Bulwark | 2 | Common | Molten Hide: Shield 15 + Thorned. Instinct: own HP < 50% → Molten Hide |
+| Stormote | Elemental | Tide | Caster | 4 | Rare | Thunderclap: instant Splash, 25% Stun |
+| Krakling | Deepborn | Tide | Warden | 3 | Rare | Deep Grab: pulls an enemy to the Front row |
+| Lunahare | Fae | Moss | Mender | 4 | Rare | Quickening: small heal + 25 charge |
+| Kitsuneko | Fae | Ember | Hexer | 5 | Epic (Mimic) | Foxfire Ring: Splash, 60% Burn |
+| Kettlebrute | Oddities | Tide | Bulwark | 2 | Common | Boil Over: Row hit, 50% Burn |
+
+- **Data only.** Every move uses an effect the simulator already had, so `src/sim/` is unchanged and the determinism test still holds.
+- **Budget and rules.** All 32 pass the budget test (within 10%), sit inside their sub-role's slot range, and keep the off-stat at or below 60%. Move unlock stages follow the existing pattern: Row and Column and charged moves at 3, afflictions at 4, Shields at 5, charge gifts at 6, Stun at 7, Splash and All at 8. Lunamoth's Exposed is gated at 4 with the other afflictions; it is not on the Unlock track list in DESIGN.md.
+- **Evolutions.** Every new species evolves at level 15. Most gain +1 slot. Thunderwyvern (Stormwyvern) gains a finisher Instinct, and Cogscarab (Clockbeetle) gains the Echo mind.
+- **Where they live.** Each new species is catchable in exactly one MVP biome, four per biome, so each biome now has 9 species, not DESIGN.md's 4–6. That is more than the guideline, but the other option was leaving species uncatchable until the Constructs and Tricksters biomes exist. Rarity weights still make the Commons the usual drop.
+- **Sandbox.** The dev sandbox owns one of every species, which is 32 and over the Den's starting capacity of 30, so the sandbox Den gets 10 spare slots.
+- **Balance.** I measured a sidegrade check: each species swapped into the recommended Heroic team in place of a member with the same role, all four MVP types. Every new species landed inside its sub-role peers' range. Two needed tuning:
+  - Frostdrake topped the Casters, so Glacier Lance went from 80 to 70 power.
+  - Krakling trailed the Wardens, so it got +8 HP and +1 DEF, and its moves +4 power. With sensible habits (Taunt, grab the Back row) it now matches Ossuary Hound.
+- **Art.** Made with the same PixelLab settings as M6 (see "Sprites" above).
