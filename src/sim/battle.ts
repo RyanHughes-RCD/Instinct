@@ -121,7 +121,11 @@ function upkeep(s: BattleState, ctx: TurnCtx, c: CombatantState): boolean {
   for (const st of expired) {
     if (st.id === 'taunting') for (const x of s.combatants) if (x.tauntedBy === c.id) x.tauntedBy = null;
   }
-  if (doomed) faint(s, ctx, c, 'Doom');
+  if (doomed) {
+    const pct = c.side === 'player' ? s.rules.doomDamagePct : undefined;
+    if (pct === undefined) faint(s, ctx, c, 'Doom');
+    else takeDamage(s, ctx, c, Math.max(1, Math.floor((c.maxHp * pct) / 100)), 'Doom');
+  }
   return stunned;
 }
 

@@ -341,7 +341,7 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
       'header',
       { class: 'screen-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Back to party', onclick: () => nav.edit(null) }, '←'),
-      h('span', { class: 'token-art big', style: tokenStyle(cr.speciesId) }, sp.name[0]),
+      h('span', { class: 'token-art big', style: tokenStyle(cr.speciesId), role: 'img', 'aria-label': sp.name }),
       h('div', {}, h('h1', {}, sp.name), h('div', { class: 'muted small' }, `${ROLE_ICONS[sp.role]} ${role?.name} · ${sp.element} · Lv ${cr.level}`)),
     ),
     h(

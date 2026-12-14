@@ -153,4 +153,6 @@ export type BattleRules = {
   enemyShield?: number;
   /** The player's side can't be healed above this % of max HP. */
   healCapPct?: number;
+  /** When Doom runs out on the player's side it deals this % of max HP instead of fainting (Novice). */
+  doomDamagePct?: number;
 };

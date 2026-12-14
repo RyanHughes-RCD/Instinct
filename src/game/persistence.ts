@@ -32,8 +32,9 @@ export class Saver {
   constructor(
     private store: Store,
     private storage: KV,
-    private schedule: (fn: () => void, ms: number) => ReturnType<typeof setTimeout> = setTimeout,
-    private cancel: (t: ReturnType<typeof setTimeout>) => void = clearTimeout,
+    // Wrapped: calling the bare globals as methods of this object throws "Illegal invocation" in browsers.
+    private schedule: (fn: () => void, ms: number) => ReturnType<typeof setTimeout> = (fn, ms) => setTimeout(fn, ms),
+    private cancel: (t: ReturnType<typeof setTimeout>) => void = (t) => clearTimeout(t),
   ) {
     this.unsub = store.subscribe(() => this.request());
   }

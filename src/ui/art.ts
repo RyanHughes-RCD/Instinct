@@ -1,6 +1,8 @@
-// Placeholder art: colored shapes with a letter (DESIGN.md allows this for early milestones).
+// Sprites and element colours. Sprite PNGs live in public/sprites/ and are
+// generated from the PixelLab art in art/sprites/ by `npm run sprites`.
 
 import { blueprint } from '../data/registry';
+import { SPECIES } from '../data/species';
 import type { ElementId, RoleId } from '../data/types';
 
 export const ELEMENT_COLORS: Record<ElementId, string> = {
@@ -15,16 +17,32 @@ export const ELEMENT_COLORS: Record<ElementId, string> = {
 
 export const ROLE_ICONS: Record<RoleId, string> = { tank: '🛡', damage: '⚔', support: '✚', boss: '★' };
 
-export function spriteLetter(speciesId: string): string {
-  const n = blueprint(speciesId).name;
-  return n[0].toUpperCase();
+const HAS_SHINY = new Set(SPECIES.map((s) => s.id));
+
+export function spriteUrl(speciesId: string, shiny = false): string {
+  return `${import.meta.env.BASE_URL}sprites/${speciesId}${shiny && HAS_SHINY.has(speciesId) ? '_shiny' : ''}.png`;
 }
 
 export function spriteColor(speciesId: string): string {
   return ELEMENT_COLORS[blueprint(speciesId).element];
 }
 
-/** Small DOM token used in the grid editor and Den strip. */
-export function tokenStyle(speciesId: string): string {
-  return `background:${spriteColor(speciesId)}`;
+/** Inline style for a DOM token: the sprite on a tint of its element colour. */
+export function tokenStyle(speciesId: string, shiny = false): string {
+  return `background-color:${spriteColor(speciesId)}38;background-image:url(${spriteUrl(speciesId, shiny)})`;
+}
+
+const images = new Map<string, HTMLImageElement>();
+
+/** A cached sprite image for canvas drawing; `onLoad` runs once it is ready (if it wasn't already). */
+export function spriteImage(speciesId: string, onLoad?: () => void, shiny = false): HTMLImageElement {
+  const url = spriteUrl(speciesId, shiny);
+  let img = images.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    images.set(url, img);
+  }
+  if (onLoad && !img.complete) img.addEventListener('load', onLoad, { once: true });
+  return img;
 }

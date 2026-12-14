@@ -11,7 +11,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "behemoth": "vite-node scripts/behemoth.ts",
-    "progression": "vite-node scripts/progression.ts"
+    "progression": "vite-node scripts/progression.ts",
+    "sprites": "vite-node scripts/sprites.ts",
+    "balance": "vite-node scripts/balance.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

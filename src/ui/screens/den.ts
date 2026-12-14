@@ -12,7 +12,7 @@ import {
 import { displayName } from '../../game/progression';
 import type { OwnedCreature } from '../../game/roster';
 import { previewSource, type Egg } from '../../game/wild';
-import { ELEMENT_COLORS, ROLE_ICONS, tokenStyle } from '../art';
+import { ELEMENT_COLORS, ROLE_ICONS, spriteUrl, tokenStyle } from '../art';
 import { openCreatureCard } from '../components/creatureCard';
 import { openSheet } from '../components/sheet';
 import { h, nodes, toast } from '../dom';
@@ -41,7 +41,7 @@ function hashStr(s: string): number {
 
 function mini(c: OwnedCreature, onclick: () => void, extra = ''): HTMLElement {
   return h('button', { class: `mini ${extra}`, onclick, 'aria-label': `${displayName(c)}, level ${c.level}` },
-    h('span', { class: 'token-art', style: tokenStyle(c.speciesId) }, blueprint(c.speciesId).name[0]),
+    h('span', { class: 'token-art', style: tokenStyle(c.speciesId, c.shiny) }),
     h('span', { class: 'small' }, `${displayName(c)} ${c.level}`));
 }
 
@@ -96,10 +96,10 @@ export function denScreen(nav: Nav): HTMLElement {
       const temp = blueprint(c.speciesId).temperament;
       return h('button', {
         class: `wanderer t-${temp}`,
-        style: `left:${x}%;top:${y}%;animation-duration:${dur}s;animation-delay:-${r % dur}s;${tokenStyle(c.speciesId)}`,
+        style: `left:${x}%;top:${y}%;animation-duration:${dur}s;animation-delay:-${r % dur}s;background-image:url(${spriteUrl(c.speciesId, c.shiny)})`,
         'aria-label': `${displayName(c)}, level ${c.level}`,
         onclick: () => openCreatureCard(nav, c.uid),
-      }, blueprint(c.speciesId).name[0]);
+      });
     }));
 
   // ---- Hatchery
@@ -201,7 +201,7 @@ export function denScreen(nav: Nav): HTMLElement {
       const sp = blueprint(c.speciesId);
       const where = inParty(st, c.uid) ? 'party' : isScouting(st, c.uid) ? 'scouting' : c.station ?? '';
       return h('li', {}, h('button', { class: 'coll-row', onclick: () => openCreatureCard(nav, c.uid) },
-        h('span', { class: 'token-art', style: tokenStyle(c.speciesId) }, sp.name[0]),
+        h('span', { class: 'token-art', style: tokenStyle(c.speciesId, c.shiny) }),
         h('span', { class: 'coll-name' }, h('strong', {}, `${displayName(c)}${c.shiny ? ' ✦' : ''}${c.wildHabit ? ' ✧' : ''}`),
           h('span', { class: 'muted small' }, ` ${ROLE_ICONS[sp.role]} ${FAMILIES.find((f) => f.id === sp.family)?.name ?? sp.family} · ${sp.element}`)),
         h('span', { class: 'small' }, `Lv ${c.level} · Bond ${c.bond}`),

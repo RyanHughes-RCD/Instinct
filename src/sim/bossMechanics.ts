@@ -3,7 +3,7 @@
 
 import { blueprint } from '../data/registry';
 import { applyStatus, type TurnCtx } from './actions';
-import { isCellFree, ROWS } from './grid';
+import { isCellFree } from './grid';
 import { hpPct, living, makeCombatant, other, removeStatus, type BattleState, type CombatantState } from './state';
 
 type Ctx = TurnCtx;
@@ -80,22 +80,25 @@ export function onTurnStart(s: BattleState, ctx: Ctx, boss: CombatantState): boo
   return fired;
 }
 
-/** Place up to `count` new creatures on the spawner's side, preferring `row`, then the other rows front to back. */
+/**
+ * Place up to `count` new creatures in free cells of `row` on the spawner's
+ * side. A full row gets none, so adds never pile up past one row. They share
+ * the spawner's power scaling (a Novice boss calls Novice-strength adds).
+ */
 function spawn(s: BattleState, owner: CombatantState, speciesId: string, count: number, row: number): number {
   const side = owner.side;
   const cols = s.cols[side];
-  const rows = [row, ...Array.from({ length: ROWS }, (_, r) => r).filter((r) => r !== row)];
   const sp = blueprint(speciesId);
   let placed = 0;
-  for (const r of rows) {
-    for (let c = 0; c < cols && placed < count; c++) {
-      if (!isCellFree(r, c, living(s, side), cols)) continue;
-      s.spawned += 1;
-      const inst = { uid: `${owner.id}~${s.spawned}`, speciesId, level: owner.level, cell: { row: r, col: c }, habits: sp.aiHabits ?? [] };
-      s.combatants.push(makeCombatant(inst, side, s.combatants.length, s.bonds[side]));
-      placed++;
-    }
-    if (placed >= count) break;
+  for (let c = 0; c < cols && placed < count; c++) {
+    if (!isCellFree(row, c, living(s, side), cols)) continue;
+    s.spawned += 1;
+    const inst = {
+      uid: `${owner.id}~${s.spawned}`, speciesId, level: owner.level, cell: { row, col: c }, habits: sp.aiHabits ?? [],
+      ...(owner.powerPct !== undefined ? { powerPct: owner.powerPct } : {}),
+    };
+    s.combatants.push(makeCombatant(inst, side, s.combatants.length, s.bonds[side]));
+    placed++;
   }
   return placed;
 }

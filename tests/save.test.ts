@@ -230,4 +230,25 @@ describe('persistence', () => {
     expect(storage.writes).toBe(2);
     saver.dispose();
   });
+
+  it('uses the global timers without rebinding them (browsers throw "Illegal invocation")', () => {
+    const real = globalThis.setTimeout;
+    const calls: unknown[] = [];
+    // Like a browser: the timer only works when called with the global (or no) receiver.
+    const strict = function (this: unknown, fn: () => void) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      calls.push(fn);
+      return 1;
+    };
+    globalThis.setTimeout = strict as unknown as typeof setTimeout;
+    try {
+      const store = new Store(sandboxState(T0));
+      const saver = new Saver(store, new MemoryStorage());
+      expect(() => store.setFight('backline_casters')).not.toThrow();
+      expect(calls).toHaveLength(1);
+      saver.dispose();
+    } finally {
+      globalThis.setTimeout = real;
+    }
+  });
 });

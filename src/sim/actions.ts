@@ -254,7 +254,8 @@ export function performMove(
           pullFront(s, ctx, t);
           break;
         case 'percent_max_hp': {
-          let dmg = Math.floor((t.maxHp * e.percent) / 100);
+          // Difficulty power scaling applies to %-of-max-HP hits too (a Novice Cataclysm is gentler).
+          let dmg = Math.floor((t.maxHp * e.percent * (actor.powerPct ?? 100)) / 10000);
           if (hasStatus(t, 'guarding')) dmg = Math.floor(dmg * STATUS_NUMBERS.guardingTaken);
           t.lastAttackerId = actor.id;
           takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`, move.element);

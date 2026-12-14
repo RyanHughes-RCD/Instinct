@@ -11,6 +11,7 @@ import { SHOP_ITEMS, UNLOCK_STAGES } from '../../data/unlocks';
 import { devAddSeeds, devClear, devRankUp, sandboxState } from '../../game/dev';
 import { rankProgress, shopOpen } from '../../game/progression';
 import { exportSave, fromSave, importSave, toSave } from '../../game/save';
+import { setSound, soundOn } from '../sound';
 import { openSheet } from '../components/sheet';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
@@ -139,6 +140,10 @@ export function tamerScreen(nav: Nav): HTMLElement {
           h('span', { class: 'small' }, ...DIFFICULTIES.map((d) => h('span', { class: have.includes(d.id) ? 'win' : 'muted' }, ` ${have.includes(d.id) ? '✓' : '·'} ${d.name}`))));
       }),
     ),
+    h('h4', {}, 'Settings'),
+    h('label', { class: 'toggle' },
+      h('input', { type: 'checkbox', checked: soundOn(), onchange: (e: Event) => setSound((e.target as HTMLInputElement).checked) }),
+      ' Sound effects'),
     h('h4', {}, 'Save'),
     h(
       'div',
