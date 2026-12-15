@@ -21,7 +21,7 @@ export type Egg = {
   level: number;
   wildHabit?: Habit;
   shiny: boolean;
-  from: EnemyTypeId | 'scout';
+  from: EnemyTypeId | 'scout' | 'banner';
   foundAt: number;
   /** Set while it sits in the Hatchery. */
   hatchAt?: number;

@@ -161,6 +161,22 @@ export type BossMechanic =
   | { type: 'silence_party_on_turn'; turn: number; silenceTurns: number }
   | { type: 'exposed_cycle'; every: number; exposedTurns: number; shield: number };
 
+/** Gear (M9): what a creature's items add, worked out by the game layer (game/loot.ts). */
+export type GearStatId = 'hp' | 'atk' | 'mag' | 'def' | 'spd' | 'sc' | 'auto';
+export type GearSlot = 'weapon' | 'armor' | 'trinket';
+export type RuneId = 'thrift' | 'echo' | 'spread' | 'linger' | 'haste' | 'siphon';
+export type LegendaryId =
+  | 'fang_of_the_pack' | 'grudgebite' | 'quickblade'
+  | 'tidecallers_shell' | 'stoneheart_plate' | 'mossweave_mantle'
+  | 'ember_heart' | 'choirstone' | 'overflow_lantern';
+export type GearLoadout = {
+  /** Flat stat bonuses; `auto` is +% auto-attack damage. */
+  stats: Partial<Record<GearStatId, number>>;
+  /** Ability move id → the rune socketed into it. */
+  runes: Record<string, RuneId>;
+  legendaries: LegendaryId[];
+};
+
 /** A creature as deployed into a battle. Plain data so it can be saved and snapshotted. */
 export type CreatureInstance = {
   uid: string;
@@ -188,6 +204,8 @@ export type CreatureInstance = {
   sp?: number;
   /** Attunement ranks (each +1 spell capacity). */
   attune?: number;
+  /** Equipped gear and runes (M9). */
+  gear?: GearLoadout;
 };
 
 /** Rules that apply to a whole battle (Mythic affixes). */

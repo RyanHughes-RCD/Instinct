@@ -7,6 +7,9 @@ import { TIPS } from '../data/onboarding';
 import { BOND_XP, MAX_BOND, TAMER_XP } from '../data/progression';
 import { blueprint } from '../data/registry';
 import type { Cell } from '../data/types';
+import { GEAR_RARITIES, GEAR_SLOTS, LEGENDARIES, RUNES, STAT_SCALE, type GearRarity } from '../data/gear';
+import { initialBanners, type BannerState } from './banners';
+import { initialLoot, type LootState } from './loot';
 import { initialDen, refreshUnlocks, type DenState } from './den';
 import type { ExpeditionState } from './expedition';
 import type { Onboarding } from './onboarding';
@@ -17,7 +20,7 @@ import type { BestiaryEntry, GameState, Preset } from './store';
 import type { Egg } from './wild';
 
 export const SAVE_KEY = 'instinct-save';
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 type DifficultyName = 'novice' | 'veteran' | 'heroic' | 'mythic';
 
@@ -45,6 +48,9 @@ export type SaveV2 = {
   onboarding: Onboarding;
   nextId: number;
 };
+
+/** Version 3 (M9/M10): adds the gear inventory and the banner state; creatures may carry gear and runes. */
+export type SaveV3 = Omit<SaveV2, 'version'> & { version: 3; loot: LootState; banners: BannerState };
 
 /** Migrations: MIGRATIONS[n] turns a version-n save into a version-(n+1) save. */
 export type Migration = (save: Record<string, unknown>) => Record<string, unknown>;
@@ -100,13 +106,16 @@ export const migrateV1toV2: Migration = (v1) => {
   };
 };
 
-export const MIGRATIONS: Record<number, Migration> = { 1: migrateV1toV2 };
+/** v2 → v3: an empty inventory and fresh banners; nothing else changes. */
+export const migrateV2toV3: Migration = (v2) => ({ ...v2, version: 3, loot: initialLoot(), banners: initialBanners() });
+
+export const MIGRATIONS: Record<number, Migration> = { 1: migrateV1toV2, 2: migrateV2toV3 };
 
 // ---------- GameState ↔ save ----------
 
-export function toSave(s: GameState): SaveV2 {
+export function toSave(s: GameState): SaveV3 {
   return structuredClone({
-    version: 2 as const,
+    version: 3 as const,
     createdAt: s.createdAt,
     lastSeenAt: s.lastSeenAt,
     tamer: s.tamer,
@@ -121,11 +130,13 @@ export function toSave(s: GameState): SaveV2 {
     den: s.den,
     bestiary: s.bestiary,
     onboarding: s.onboarding,
+    loot: s.loot,
+    banners: s.banners,
     nextId: s.nextId,
   });
 }
 
-export function fromSave(save: SaveV2, fightId = 'brute_pair'): GameState {
+export function fromSave(save: SaveV3, fightId = 'brute_pair'): GameState {
   const c = structuredClone(save);
   const st = refreshUnlocks({
     createdAt: c.createdAt,
@@ -143,6 +154,8 @@ export function fromSave(save: SaveV2, fightId = 'brute_pair'): GameState {
     bestiary: c.bestiary,
     presets: c.presets,
     onboarding: c.onboarding,
+    loot: c.loot,
+    banners: c.banners,
     nextId: c.nextId,
     fightId,
   });
@@ -151,7 +164,7 @@ export function fromSave(save: SaveV2, fightId = 'brute_pair'): GameState {
 
 // ---------- parsing, migration, validation ----------
 
-export type ParseResult = { ok: true; save: SaveV2 } | { ok: false; error: string };
+export type ParseResult = { ok: true; save: SaveV3 } | { ok: false; error: string };
 
 export function migrate(raw: Record<string, unknown>, migrations: Record<number, Migration> = MIGRATIONS): Record<string, unknown> | string {
   let save = raw;
@@ -186,6 +199,13 @@ const knownSpecies = (id: unknown): boolean => {
     return false;
   }
 };
+
+const isItem = (x: unknown): boolean =>
+  isObj(x) && typeof x.id === 'string' && GEAR_SLOTS.some((g) => g.id === x.slot) && GEAR_RARITIES.includes(x.rarity as GearRarity) &&
+  isNum(x.level) && typeof x.name === 'string' && Array.isArray(x.lines) &&
+  x.lines.every((ln: unknown) => isObj(ln) && typeof ln.stat === 'string' && ln.stat in STAT_SCALE && isNum(ln.roll)) &&
+  (x.legendary === undefined || LEGENDARIES.some((d) => d.id === x.legendary));
+const isRune = (x: unknown): boolean => isObj(x) && typeof x.id === 'string' && RUNES.some((r) => r.id === x.rune);
 
 function validateExpedition(e: unknown): string | null {
   if (!isObj(e)) return 'expedition is not an object';
@@ -222,6 +242,12 @@ function validate(s: Record<string, unknown>): string | null {
     if (!Array.isArray(c.habits) || !c.habits.every(isHabit)) return `creature ${c.uid} has invalid habits`;
     if (c.wildHabit !== undefined && !isHabit(c.wildHabit)) return `creature ${c.uid} has an invalid Wild Habit`;
     if (c.attune !== undefined && (!isNum(c.attune) || c.attune < 0)) return `creature ${c.uid} has an invalid Attunement`;
+    if (c.gear !== undefined && (!isObj(c.gear) || !Object.entries(c.gear).every(([k, i]) => GEAR_SLOTS.some((g) => g.id === k) && isItem(i)))) {
+      return `creature ${c.uid} has invalid gear`;
+    }
+    if (c.runes !== undefined && (!Array.isArray(c.runes) || !c.runes.every((x) => isObj(x) && typeof x.move === 'string' && isRune(x.rune)))) {
+      return `creature ${c.uid} has invalid runes`;
+    }
   }
   const uids = new Set((s.creatures as { uid: string }[]).map((c) => c.uid));
   if (uids.size !== s.creatures.length) return 'two creatures share a uid';
@@ -248,6 +274,14 @@ function validate(s: Record<string, unknown>): string | null {
   if (!isObj(o) || typeof o.tutorialDone !== 'boolean' || !Array.isArray(o.tips) || (o.starter !== null && typeof o.starter !== 'string')) {
     return 'onboarding is invalid';
   }
+  const l = s.loot;
+  if (!isObj(l) || !Array.isArray(l.items) || !l.items.every(isItem) || !Array.isArray(l.runes) || !l.runes.every(isRune) || !isNum(l.dust)) {
+    return 'loot is invalid';
+  }
+  const b = s.banners;
+  if (!isObj(b) || !isNum(b.moonstones) || !isNum(b.earned) || !isNum(b.essence) || !isObj(b.creature) || !isNum(b.creature.pulls) ||
+    !isNum(b.creature.sinceEpic) || typeof b.creature.guaranteeFeatured !== 'boolean' || !isObj(b.gear) || !isNum(b.gear.pulls) ||
+    !isNum(b.gear.sinceLegendary) || !isObj(b.daily) || !isNum(b.daily.day) || !Array.isArray(b.daily.paid)) return 'banners are invalid';
   if (!isNum(s.nextId)) return 'nextId is invalid';
   return null;
 }
@@ -266,16 +300,16 @@ export function parseSave(json: string, migrations: Record<number, Migration> = 
   if (typeof migrated === 'string') return { ok: false, error: migrated };
   const err = validate(migrated);
   if (err) return { ok: false, error: `Save is damaged: ${err}` };
-  return { ok: true, save: migrated as unknown as SaveV2 };
+  return { ok: true, save: migrated as unknown as SaveV3 };
 }
 
-export function serialize(save: SaveV2): string {
+export function serialize(save: SaveV3): string {
   return JSON.stringify(save);
 }
 
 // ---------- export / import (base64 JSON) ----------
 
-export function exportSave(save: SaveV2): string {
+export function exportSave(save: SaveV3): string {
   const bytes = new TextEncoder().encode(serialize(save));
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);

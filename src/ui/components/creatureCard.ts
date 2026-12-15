@@ -1,13 +1,13 @@
 // The creature card: level and XP, Bond, habit slots, station, and the
 // actions that change a creature (evolve, train, extract, release, edit).
 
+import { ownedSpellCap } from '../../game/loot';
 import { EVOLUTIONS, EVOLVE_LEVEL } from '../../data/evolutions';
 import { FAMILIES } from '../../data/families';
 import { MAX_BOND, BOND_XP, MAX_LEVEL, xpToNext } from '../../data/progression';
 import { blueprint } from '../../data/registry';
 import { subRoleDef } from '../../data/roles';
 import { SPELLPOWER, autoMoveOf } from '../../data/spellpower';
-import { spellCapOf } from '../../sim/state';
 import {
   assignStation, attune, attuneCostOf, extractWildHabit, inParty, isScouting, release, releaseSeeds, stationDef, stationMembers, stationSlots, trainCost, trainLevel,
 } from '../../game/den';
@@ -71,7 +71,7 @@ export function openCreatureCard(nav: Nav, uid: string): void {
       bar(bondNext === null ? 100 : (100 * c.bondXp) / bondNext, 'Bond'),
       h('p', { class: 'small' }, `${slots} habit slot${slots > 1 ? 's' : ''} now, up to ${cap} with full Bond${c.slotsLost ? ` (−${c.slotsLost} from extraction)` : ''}. Wins and the Bond Hearth raise Bond.`),
       h('div', { class: 'stat-row' },
-        h('span', {}, `Spell capacity ${spellCapOf(c)}`),
+        h('span', {}, `Spell capacity ${ownedSpellCap(c)}`),
         h('span', { class: 'muted small' }, `Attunement ${c.attune ?? 0}/${SPELLPOWER.attuneMax}`)),
       h('p', { class: 'small muted' }, `Auto-attack: ${actionLabel(autoMoveOf(sp))} (free). Abilities cost SP, which lasts the whole expedition.`),
       sp.passive && h('div', { class: 'habit-card' },

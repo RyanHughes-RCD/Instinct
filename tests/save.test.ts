@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sandboxState } from '../src/game/dev';
 import { Saver, loadGame, type KV } from '../src/game/persistence';
 import {
-  CURRENT_VERSION, SAVE_KEY, exportSave, fromSave, importSave, migrate, migrateV1toV2, parseSave, serialize, toSave, type Migration,
+  CURRENT_VERSION, SAVE_KEY, exportSave, fromSave, importSave, migrate, migrateV1toV2, migrateV2toV3, parseSave, serialize, toSave, type Migration,
 } from '../src/game/save';
 import { Store, initialState } from '../src/game/store';
 
@@ -81,7 +81,7 @@ describe('save format', () => {
     const save = toSave(playedStore().state);
     const text = exportSave(save);
     expect(text).toMatch(/^[A-Za-z0-9+/=]+$/);
-    expect(JSON.parse(atob(text)).version).toBe(2);
+    expect(JSON.parse(atob(text)).version).toBe(CURRENT_VERSION);
     const r = importSave(`  ${text.slice(0, 20)}\n${text.slice(20)} `);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.save).toEqual(save);
@@ -170,10 +170,22 @@ describe('migrations', () => {
         return { ...r, version: 1, tamer: { ...(r.tamer as object), seeds } };
       },
       1: migrateV1toV2,
+      2: migrateV2toV3,
     };
     const r = parseSave(JSON.stringify(v0), steps);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.save.tamer.seeds).toBe(77);
+  });
+
+  it('v2 → v3 adds an empty inventory and fresh banners', () => {
+    const { loot: _l, banners: _b, ...v2 } = { ...toSave(sandboxState(T0)), version: 2 };
+    const r = parseSave(JSON.stringify(v2));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.save.version).toBe(3);
+      expect(r.save.loot).toEqual({ items: [], runes: [], dust: 0 });
+      expect(r.save.banners.moonstones).toBe(0);
+    }
   });
 
   it('fails clearly when a step is missing or wrong', () => {

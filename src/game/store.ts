@@ -11,6 +11,8 @@ import { advance, type ProgressSummary } from './advance';
 import { initialDen, refreshUnlocks, type DenState } from './den';
 import { partyCap, startExpedition, type ExpeditionParams, type ExpeditionState } from './expedition';
 import { newGameWith, type Onboarding } from './onboarding';
+import { initialLoot, type LootState } from './loot';
+import { initialBanners, type BannerState } from './banners';
 import { fitParty, placeCreature, removeCreature, toInstances } from './party';
 import { canEvolve, deriveUnlocks, difficultyLock, evolve, shopOpen, type BossClears, type Tamer } from './progression';
 import type { OwnedCreature, PartySlot } from './roster';
@@ -43,7 +45,11 @@ export type GameState = {
   bestiary: Record<string, BestiaryEntry>;
   presets: Preset[];
   onboarding: Onboarding;
-  /** Counter for new uids (creatures, eggs, trips). */
+  /** Unassigned gear, runes and Dust (M9). */
+  loot: LootState;
+  /** Moonstones, Essence and banner pity (M10). */
+  banners: BannerState;
+  /** Counter for new uids (creatures, eggs, trips, items). */
   nextId: number;
   /** Practice fight picked on the Expedition tab when no run is active. Not saved. */
   fightId: string;
@@ -67,6 +73,8 @@ export function initialState(now = 0): GameState {
     bestiary: {},
     presets: [],
     onboarding: { starter: null, tutorialDone: false, tips: [] },
+    loot: initialLoot(),
+    banners: initialBanners(),
     nextId: 1,
     fightId: 'brute_pair',
   };

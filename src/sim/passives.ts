@@ -2,7 +2,8 @@
 // Pure and deterministic like the rest of src/sim/.
 
 import { SHARED_SP, actionSpCost } from '../data/spellpower';
-import type { ActionId, SharedActionId } from '../data/types';
+import { moveDef } from '../data/moves';
+import type { ActionId, LegendaryId, SharedActionId } from '../data/types';
 import { frontRow } from './grid';
 import { getStatus, hasStatus, type BattleState, type CombatantState } from './state';
 
@@ -17,10 +18,24 @@ export function isAbility(c: Pick<CombatantState, 'auto'>, action: ActionId): bo
   return true;
 }
 
+export function hasLegendary(c: Pick<CombatantState, 'gear'>, id: LegendaryId): boolean {
+  return !!c.gear?.legendaries.includes(id);
+}
+
+/** The ability's cost after gear: a Thrift rune and Ember Heart (charged moves) each take 1 off, never below 1. */
+export function gearCost(c: Pick<CombatantState, 'auto' | 'gear'>, action: ActionId): number {
+  const base = actionSpCost(action, c.auto);
+  if (base <= 0 || !c.gear) return base;
+  let cost = base;
+  if (c.gear.runes[action] === 'thrift') cost -= 1;
+  if (hasLegendary(c, 'ember_heart') && moveDef(action)?.chargeTurns) cost -= 1;
+  return Math.max(1, cost);
+}
+
 /** What this action would cost this creature right now (Kindled's free casts included). */
 export function spCostFor(c: CombatantState, action: ActionId): number {
   if (unlimitedSp(c)) return 0;
-  const base = actionSpCost(action, c.auto);
+  const base = gearCost(c, action);
   if (base > 0 && c.passive?.type === 'free_casts' && c.passiveUses < c.passive.count) return 0;
   return base;
 }
@@ -33,7 +48,7 @@ export function canAfford(c: CombatantState, action: ActionId): boolean {
 /** Pay for an action. Returns the note to log, if any. */
 export function spend(c: CombatantState, action: ActionId): string | null {
   if (unlimitedSp(c) || !isAbility(c, action)) return null;
-  const base = actionSpCost(action, c.auto);
+  const base = gearCost(c, action);
   if (base > 0 && c.passive?.type === 'free_casts' && c.passiveUses < c.passive.count) {
     c.passiveUses += 1;
     return 'Kindled: free cast';

@@ -5,8 +5,8 @@ import { BOND_NUMBERS, BOND_SIZE } from '../data/families';
 import { GROWTH_PER_LEVEL } from '../data/elements';
 import { blueprint } from '../data/registry';
 import type {
-  BattleRules, BossMechanic, Cell, CreatureInstance, ElementId, FamilyId, Habit, MindId, PassiveEffect, RoleId, SignalId,
-  SpeciesDef, StatusId, SubRoleId, TargetId, Temperament,
+  BattleRules, BossMechanic, Cell, CreatureInstance, ElementId, FamilyId, Habit, LegendaryId, MindId, PassiveEffect, RoleId, RuneId,
+  SignalId, SpeciesDef, StatusId, SubRoleId, TargetId, Temperament,
 } from '../data/types';
 import { SPELLPOWER, autoMoveOf, baseSpellCap, knownMoves } from '../data/spellpower';
 import { applyBattleStart } from './passives';
@@ -73,6 +73,8 @@ export type CombatantState = {
   spMax: number;
   /** Its species passive, if any. */
   passive?: PassiveEffect;
+  /** Equipped gear's combat effects (M9); stats are already folded in. */
+  gear?: { auto: number; runes: Record<string, RuneId>; legendaries: LegendaryId[] };
   /** Per-fight counters for passives. */
   autos: number;
   hitsTaken: number;
@@ -140,10 +142,23 @@ export function buildHabits(inst: CreatureInstance): { habits: Habit[]; instinct
 }
 
 /** Spell capacity for an instance: species base + levels + Attunement. Bosses and enemies: unlimited. */
-export function spellCapOf(inst: Pick<CreatureInstance, 'speciesId' | 'evolved' | 'level' | 'attune'>): number {
+export function spellCapOf(inst: Pick<CreatureInstance, 'speciesId' | 'evolved' | 'level' | 'attune' | 'gear'>): number {
   const sp = blueprint(inst.speciesId);
   if (sp.isBoss || sp.role === 'boss') return SPELLPOWER.unlimited;
-  return baseSpellCap(sp, inst.level) + Math.min(SPELLPOWER.attuneMax, inst.attune ?? 0);
+  return baseSpellCap(sp, inst.level) + Math.min(SPELLPOWER.attuneMax, inst.attune ?? 0) + (inst.gear?.stats.sc ?? 0);
+}
+
+/** Level-scaled stats plus flat gear bonuses (before temperament, bonds and difficulty scaling). */
+export function baseStatsOf(inst: Pick<CreatureInstance, 'speciesId' | 'evolved' | 'level' | 'gear'>): { hp: number; atk: number; mag: number; def: number; spd: number } {
+  const st = speciesOf(inst).stats;
+  const g = inst.gear?.stats ?? {};
+  return {
+    hp: grow(st.hp, inst.level) + (g.hp ?? 0),
+    atk: grow(st.atk, inst.level) + (g.atk ?? 0),
+    mag: grow(st.mag, inst.level) + (g.mag ?? 0),
+    def: grow(st.def, inst.level) + (g.def ?? 0),
+    spd: grow(st.spd, inst.level) + (g.spd ?? 0),
+  };
 }
 
 function familyBonds(instances: CreatureInstance[]): FamilyId[] {
@@ -160,11 +175,11 @@ function familyBonds(instances: CreatureInstance[]): FamilyId[] {
 
 export function makeCombatant(inst: CreatureInstance, side: Side, index: number, bonds: FamilyId[]): CombatantState {
   const sp = speciesOf(inst);
-  const s = sp.stats;
-  let atk = grow(s.atk, inst.level);
-  let mag = grow(s.mag, inst.level);
-  let def = grow(s.def, inst.level);
-  let spd = grow(s.spd, inst.level);
+  const base = baseStatsOf(inst);
+  let atk = base.atk;
+  let mag = base.mag;
+  let def = base.def;
+  let spd = base.spd;
   if (sp.temperament === 'stubborn') {
     atk = Math.floor(atk * 1.1);
     mag = Math.floor(mag * 1.1);
@@ -175,7 +190,7 @@ export function makeCombatant(inst: CreatureInstance, side: Side, index: number,
   }
   if (sp.temperament === 'curious') spd = Math.floor(spd * 1.1);
   if (bonds.includes('golemforged')) def = Math.floor(def * (1 + BOND_NUMBERS.golemforgedDef));
-  const maxHp = Math.max(1, Math.floor((grow(s.hp, inst.level) * (inst.hpPct ?? 100)) / 100));
+  const maxHp = Math.max(1, Math.floor((base.hp * (inst.hpPct ?? 100)) / 100));
   const { habits, instinctCount } = buildHabits(inst);
   // The enemy side never runs out: its scripts are the threat, not its resources.
   const spMax = side === 'enemy' ? SPELLPOWER.unlimited : spellCapOf(inst);
@@ -202,6 +217,7 @@ export function makeCombatant(inst: CreatureInstance, side: Side, index: number,
     spMax,
     sp: spMax < 0 ? spMax : Math.max(0, Math.min(spMax, inst.sp ?? spMax)),
     ...(sp.passive ? { passive: { ...sp.passive.effect } } : {}),
+    ...(inst.gear ? { gear: { auto: inst.gear.stats.auto ?? 0, runes: { ...inst.gear.runes }, legendaries: [...inst.gear.legendaries] } } : {}),
     autos: 0,
     hitsTaken: 0,
     passiveUses: 0,

@@ -2,6 +2,7 @@
 // auto-repeat and offline catch-up. Pure functions of plain data; the caller
 // passes `now`, so the same save gives the same result on any device.
 
+import { rollEncounterLoot, type LootDrop } from './loot';
 import {
   AFFIXES, DUO, EXPEDITION, difficulty, enemyType,
   type AffixDef, type DifficultyId, type EncounterEntry, type EnemyTypeId,
@@ -36,6 +37,8 @@ export type EncounterResult = {
   party: string[];
   /** A wild egg found after a win. */
   egg?: EggRoll;
+  /** Gear and runes found after a win (M9). */
+  loot?: LootDrop;
 };
 
 export type ExpeditionParams = { type: EnemyTypeId; difficulty: DifficultyId; duo: boolean; autoRepeat: boolean };
@@ -338,6 +341,9 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
       const level = Math.max(...plan.enemies.map((x) => x.level));
       const egg = rollEncounterEgg({ rng: hash(e.seed ^ 0x0e66e66e, plan.index) }, e.type, level, plan.kind === 'boss');
       if (egg) result.egg = egg;
+      const high = e.difficulty === 'heroic' || e.difficulty === 'mythic';
+      const loot = rollEncounterLoot({ rng: hash(e.seed ^ 0x6ea7d20b, plan.index) }, level, plan.kind === 'boss', high);
+      if (loot) result.loot = loot;
     }
     if (won) {
       next.encountersCleared += 1;

@@ -3,6 +3,7 @@
 // role-allowed choices; invalid ones are greyed with a reason; locked ones sit
 // at the bottom with what unlocks them.
 
+import { ownedSpellCap } from '../../game/loot';
 import { autoMoveOf, knownMoves, moveSpCost } from '../../data/spellpower';
 import { CONDITIONS } from '../../data/conditions';
 import { FAMILIES } from '../../data/families';
@@ -19,7 +20,7 @@ import { slotInfo } from '../../game/progression';
 import { actionStage, lockReason, type UnlockState } from '../../game/unlocks';
 import { runBattle } from '../../sim/battle';
 import { formatEvent } from '../../sim/logFormat';
-import { buildHabits, grow, slotsFor, speciesOf, spellCapOf } from '../../sim/state';
+import { buildHabits, grow, slotsFor, speciesOf } from '../../sim/state';
 import { ROLE_ICONS, tokenStyle } from '../art';
 import { draggable } from '../components/drag';
 import { openSheet } from '../components/sheet';
@@ -351,7 +352,7 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
       { class: 'creature-card' },
       h('div', { class: 'small' }, `${cap(sp.temperament)} · ${fam?.name ?? sp.family}${sp.mind ? ` · Mind: ${cap(sp.mind)}` : ''} · ${habits.length + instinctCount + wild}/${slots} slots (Bond ${cr.bond} · max ${slotCap})`),
       h('div', { class: 'muted small' }, ['hp', 'atk', 'mag', 'def', 'spd'].map((k) => stat(k as 'hp')).join(' · ')),
-      h('div', { class: 'muted small' }, `Spell capacity ${spellCapOf(cr)} · Passive: ${role?.passive}`),
+      h('div', { class: 'muted small' }, `Spell capacity ${ownedSpellCap(cr)} · Passive: ${role?.passive}`),
       sp.passive && h('div', { class: 'small' }, `✦ ${sp.passive.name}: ${sp.passive.text}`),
       moves,
       cell ? null : h('div', { class: 'note' }, 'Not in the party. Back-row checks are skipped until it is placed.'),
