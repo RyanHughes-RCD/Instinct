@@ -35,6 +35,8 @@ export type BotOptions = {
   activeEvery?: number;
   veteranLevel?: number;
   types?: EnemyTypeId[];
+  /** Called after each check-in (the economy script records Moonstones with it). */
+  onCheck?: (minute: number, store: Store) => void;
 };
 
 const MIN = 60_000;
@@ -183,6 +185,7 @@ export function runBot(opts: BotOptions = {}): BotResult {
       ownedAtParty3 = store.state.roster.length;
       say(now, `party size 3 with ${ownedAtParty3} creatures, ${store.state.eggs.length} eggs (${hatchingNow(store.state).length} hatching), ${store.state.tamer.seeds} Seeds`);
     }
+    opts.onCheck?.(m, store);
   }
   return { store, log, party3At, ownedAtParty3 };
 }

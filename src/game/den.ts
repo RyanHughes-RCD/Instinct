@@ -16,6 +16,11 @@ import { hash, nextFloat } from '../sim/rng';
 import {
   addBondXp, addCreatureXp, addTamerXp, deriveUnlocks, displayName, scoutingBonusSlots,
 } from './progression';
+import { GEAR } from '../data/gear';
+import type { RuneId } from '../data/types';
+import { addLoot, rollRune, stripCreature } from './loot';
+import { MOONSTONES } from '../data/banners';
+import { grantMoonstones, releaseEssence } from './banners';
 import { defaultHabits, newCreature, type OwnedCreature } from './roster';
 import type { GameState } from './store';
 import { rollWild, type Egg, type EggRoll } from './wild';
@@ -201,7 +206,7 @@ export function finishHatches(st: GameState, now: number): { state: GameState; h
     };
     if (firstCatch) {
       const t = addTamerXp(next.tamer, TAMER_XP.firstCatch).tamer;
-      next = refreshUnlocks({ ...next, tamer: { ...t, seeds: t.seeds + FIRST_CATCH_SEEDS } });
+      next = grantMoonstones(refreshUnlocks({ ...next, tamer: { ...t, seeds: t.seeds + FIRST_CATCH_SEEDS } }), MOONSTONES.firstCatch);
     }
     hatched.push({ uid, name: sp.name, firstCatch });
   }
@@ -239,7 +244,7 @@ export function tripEnds(t: ScoutTrip): number {
   return t.startedAt + t.hours * 3600_000;
 }
 
-export type ScoutReward = { seeds: number; eggs: EggRoll[] };
+export type ScoutReward = { seeds: number; eggs: EggRoll[]; runes: RuneId[] };
 
 /** What a trip brings back: Seeds and eggs, 25% more for a same-family pair. Deterministic from its seed. */
 export function scoutReward(st: GameState, t: ScoutTrip): ScoutReward {
@@ -257,7 +262,10 @@ export function scoutReward(st: GameState, t: ScoutTrip): ScoutReward {
       if (egg) eggs.push(egg);
     }
   }
-  return { seeds, eggs };
+  // Runes come from their own stream, so adding them (M9) didn't change any trip's eggs.
+  const rr = { rng: hash(t.seed, 0x5c0a7) };
+  const runes = nextFloat(rr) * 100 < GEAR.scoutRuneChancePct ? [rollRune(rr)] : [];
+  return { seeds, eggs, runes };
 }
 
 /** Bring home every trip that has ended. */
@@ -268,6 +276,7 @@ export function finishScouts(st: GameState, now: number): { state: GameState; re
     const rew = scoutReward(next, t);
     next = { ...next, tamer: { ...next.tamer, seeds: next.tamer.seeds + rew.seeds }, den: { ...next.den, trips: next.den.trips.filter((x) => x.id !== t.id) } };
     next = addEggs(next, rew.eggs, tripEnds(t)).state;
+    if (rew.runes.length) next = addLoot(next, { items: [], runes: rew.runes }).state;
     rewards.push({ ...rew, names: t.uids.map((u) => { const c = next.roster.find((x) => x.uid === u); return c ? displayName(c) : u; }) });
   }
   return { state: next, rewards };
@@ -315,8 +324,12 @@ export function release(st: GameState, uid: string): Result {
   if (inParty(st, uid)) return 'Bench it before releasing it';
   if (isScouting(st, uid)) return 'It’s out scouting';
   if (st.roster.length <= 2) return 'Keep at least 2 creatures';
+  // Its gear and runes go back to the inventory; a duplicate also pays Essence (M10).
+  const essence = releaseEssence(st, c);
+  st = stripCreature(st, uid);
   return {
     ...st,
+    banners: { ...st.banners, essence: st.banners.essence + essence },
     roster: st.roster.filter((x) => x.uid !== uid),
     presets: st.presets.map((p) => ({ ...p, party: p.party.filter((s) => s.uid !== uid) })),
     tamer: { ...st.tamer, seeds: st.tamer.seeds + releaseSeeds(c) },

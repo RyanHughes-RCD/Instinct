@@ -10,6 +10,7 @@ import { SHOP_ITEMS } from '../data/unlocks';
 import type { CreatureInstance, Habit } from '../data/types';
 import { slotCapOf, slotsFor, speciesOf } from '../sim/state';
 import { validateHabit } from './habitRules';
+import { loadoutOf } from './loot';
 import type { OwnedCreature, PartySlot } from './roster';
 import { MAX_STAGE, type UnlockState } from './unlocks';
 
@@ -140,6 +141,7 @@ function instanceBase(c: OwnedCreature): Omit<CreatureInstance, 'cell'> {
   return {
     uid: c.uid, speciesId: c.speciesId, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost,
     ...(c.attune ? { attune: c.attune } : {}),
+    ...(loadoutOf(c) ? { gear: loadoutOf(c) } : {}),
     habits: [],
   };
 }

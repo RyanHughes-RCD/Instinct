@@ -13,6 +13,8 @@ import {
 } from './expedition';
 import { addEggs, creditHearth, finishHatches, finishScouts, refreshUnlocks, trainingShare, tripEnds, type Hatched, type ScoutReward } from './den';
 import { addBondXp, addCreatureXp, addTamerXp, displayName } from './progression';
+import { addLoot, loadoutOf } from './loot';
+import { bossMoonstones } from './banners';
 import type { OwnedCreature } from './roster';
 import type { GameState } from './store';
 import { rollWild } from './wild';
@@ -37,6 +39,12 @@ export type ProgressSummary = {
   partySizeAfter: number;
   eggsFound: number;
   eggsSold: number;
+  /** Gear and runes found (M9), and the names of any Legendaries. */
+  items: number;
+  runes: number;
+  legendaries: string[];
+  /** Moonstones earned (M10). */
+  moonstones: number;
   hatched: Hatched[];
   scouts: (ScoutReward & { names: string[] })[];
 };
@@ -44,8 +52,8 @@ export type ProgressSummary = {
 function emptySummary(st: GameState, awayMs: number): ProgressSummary {
   return {
     awayMs, results: [], seeds: 0, wins: 0, runsCompleted: 0, wiped: false, completed: false, capped: false, newClears: [],
-    levelUps: [], ranksGained: 0, rank: st.tamer.rank, stageBefore: st.unlocks.stage, stageAfter: st.unlocks.stage,
-    partySizeBefore: st.unlocks.partySize, partySizeAfter: st.unlocks.partySize, eggsFound: 0, eggsSold: 0, hatched: [], scouts: [],
+    moonstones: 0, levelUps: [], ranksGained: 0, rank: st.tamer.rank, stageBefore: st.unlocks.stage, stageAfter: st.unlocks.stage,
+    partySizeBefore: st.unlocks.partySize, partySizeAfter: st.unlocks.partySize, eggsFound: 0, eggsSold: 0, items: 0, runes: 0, legendaries: [], hatched: [], scouts: [],
   };
 }
 
@@ -80,6 +88,13 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
     };
     next = trainingShare(next, r.xp);
   }
+  if (r.loot) {
+    const l = addLoot(next, r.loot);
+    next = l.state;
+    sum.items += l.items.length;
+    sum.runes += l.runes.length;
+    sum.legendaries.push(...l.items.filter((i) => i.legendary).map((i) => i.name));
+  }
   if (r.egg) {
     const a = addEggs(next, [r.egg], at);
     next = a.state;
@@ -103,6 +118,7 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
         sum.eggsSold += a.sold;
       }
     }
+    next = bossMoonstones(next, d, !have.includes(d), at).state;
     const t = addTamerXp(next.tamer, xp);
     sum.ranksGained += t.ranksGained;
     // Each rank gained brings an egg from the biome.
@@ -124,7 +140,10 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
 function refreshSnapshot(e: ExpeditionState, roster: OwnedCreature[]): ExpeditionState {
   const partySnapshot = e.partySnapshot.map((p) => {
     const c = roster.find((x) => x.uid === p.uid);
-    return c ? { ...p, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost, attune: c.attune } : p;
+    if (!c) return p;
+    const { gear: _old, ...rest } = p;
+    const gear = loadoutOf(c);
+    return { ...rest, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost, attune: c.attune, ...(gear ? { gear } : {}) };
   });
   return { ...e, partySnapshot, hp: fullHp(partySnapshot), sp: fullSp(partySnapshot) };
 }
@@ -187,5 +206,6 @@ export function advance(st0: GameState, now: number): { state: GameState; summar
   sum.rank = st.tamer.rank;
   sum.stageAfter = st.unlocks.stage;
   sum.partySizeAfter = st.unlocks.partySize;
+  sum.moonstones = st.banners.earned - st0.banners.earned;
   return { state: { ...st, lastSeenAt: now }, summary: sum };
 }

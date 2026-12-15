@@ -1,13 +1,15 @@
 // The creature card: level and XP, Bond, habit slots, station, and the
 // actions that change a creature (evolve, train, extract, release, edit).
 
+import { ownedSpellCap } from '../../game/loot';
+import { attuneWithEssence, essenceAttuneCost, releaseEssence } from '../../game/banners';
+import { gearSection } from '../screens/loot';
 import { EVOLUTIONS, EVOLVE_LEVEL } from '../../data/evolutions';
 import { FAMILIES } from '../../data/families';
 import { MAX_BOND, BOND_XP, MAX_LEVEL, xpToNext } from '../../data/progression';
 import { blueprint } from '../../data/registry';
 import { subRoleDef } from '../../data/roles';
 import { SPELLPOWER, autoMoveOf } from '../../data/spellpower';
-import { spellCapOf } from '../../sim/state';
 import {
   assignStation, attune, attuneCostOf, extractWildHabit, inParty, isScouting, release, releaseSeeds, stationDef, stationMembers, stationSlots, trainCost, trainLevel,
 } from '../../game/den';
@@ -71,9 +73,10 @@ export function openCreatureCard(nav: Nav, uid: string): void {
       bar(bondNext === null ? 100 : (100 * c.bondXp) / bondNext, 'Bond'),
       h('p', { class: 'small' }, `${slots} habit slot${slots > 1 ? 's' : ''} now, up to ${cap} with full Bond${c.slotsLost ? ` (−${c.slotsLost} from extraction)` : ''}. Wins and the Bond Hearth raise Bond.`),
       h('div', { class: 'stat-row' },
-        h('span', {}, `Spell capacity ${spellCapOf(c)}`),
+        h('span', {}, `Spell capacity ${ownedSpellCap(c)}`),
         h('span', { class: 'muted small' }, `Attunement ${c.attune ?? 0}/${SPELLPOWER.attuneMax}`)),
       h('p', { class: 'small muted' }, `Auto-attack: ${actionLabel(autoMoveOf(sp))} (free). Abilities cost SP, which lasts the whole expedition.`),
+      gearSection(nav, c, render, () => close()),
       sp.passive && h('div', { class: 'habit-card' },
         h('strong', {}, `✦ ${sp.passive.name}`),
         h('div', { class: 'small' }, sp.passive.text)),
@@ -97,6 +100,14 @@ export function openCreatureCard(nav: Nav, uid: string): void {
             onclick: () => act(errOf(attune(store.state, uid), store), 'Attuned: +1 spell capacity'),
           }, cost === null ? 'Fully attuned' : `Attune +1 SC (${cost} Seeds)`);
         })(),
+        (() => {
+          const cost = essenceAttuneCost(c);
+          if (cost === null || !st.banners.essence) return null;
+          return h('button', {
+            disabled: st.banners.essence < cost,
+            onclick: () => act(errOf(attuneWithEssence(store.state, uid), store), 'Attuned: +1 spell capacity'),
+          }, `Attune (${cost} Essence)`);
+        })(),
         !party && h('button', {
           disabled: c.level >= MAX_LEVEL || st.tamer.seeds < trainCost(c),
           onclick: () => act(errOf(trainLevel(store.state, uid), store)),
@@ -108,14 +119,17 @@ export function openCreatureCard(nav: Nav, uid: string): void {
           class: 'danger',
           disabled: party || scouting,
           onclick: () => {
-            if (!confirm(`Release ${displayName(c)}? You get ${releaseSeeds(c)} Seeds. This can’t be undone.`)) return;
+            const ess = releaseEssence(store.state, c);
+            if (!confirm(`Release ${displayName(c)}? You get ${releaseSeeds(c)} Seeds${ess ? ` and ${ess} Essence (it’s a duplicate)` : ''}; its gear goes back to the inventory. This can’t be undone.`)) return;
             act(errOf(release(store.state, uid), store), 'Released');
           },
-        }, `Release (+${releaseSeeds(c)} Seeds)`)),
+        }, `Release (+${releaseSeeds(c)} Seeds${releaseEssence(st, c) ? `, +${releaseEssence(st, c)} Essence` : ''})`)),
     ));
   };
   render();
-  close = openSheet('Creature', body);
+  // Item and rune sheets open on top of the card; redraw the card when the store changes under it.
+  const unsub = nav.store.subscribe(() => render());
+  close = openSheet('Creature', body, unsub);
 }
 
 /** Apply a rule's result to the store and return its error, if any. */

@@ -18,6 +18,11 @@ export function nextRange(s: RngState, min: number, max: number): number {
   return min + (max - min) * nextFloat(s);
 }
 
+/** Integer in [0, n). */
+export function nextInt(s: RngState, n: number): number {
+  return Math.min(n - 1, Math.floor(nextFloat(s) * n));
+}
+
 /** True with probability p. */
 export function chance(s: RngState, p: number): boolean {
   return nextFloat(s) < p;

@@ -5,8 +5,9 @@
 import { moveDef } from '../data/moves';
 import { knownMoves } from '../data/spellpower';
 import { SPECIES } from '../data/species';
-import type { Cell, Habit, SpeciesDef } from '../data/types';
+import type { Cell, GearSlot, Habit, SpeciesDef } from '../data/types';
 import { BOND_XP } from '../data/progression';
+import type { GearItem, SocketedRune } from './loot';
 import { DEFAULT_UNLOCKS } from './unlocks';
 
 export type OwnedCreature = {
@@ -29,6 +30,9 @@ export type OwnedCreature = {
   shiny?: boolean;
   /** The Den station it is assigned to. */
   station?: 'training' | 'hearth' | 'scouting';
+  /** Equipped gear by slot, and runes socketed into its abilities (M9). */
+  gear?: Partial<Record<GearSlot, GearItem>>;
+  runes?: SocketedRune[];
 };
 
 export function newCreature(uid: string, speciesId: string, level: number, bond: number, habits: Habit[]): OwnedCreature {

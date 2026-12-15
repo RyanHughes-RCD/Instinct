@@ -2,8 +2,12 @@
 
 import { h } from '../dom';
 
-export function openSheet(title: string, body: HTMLElement): () => void {
+export function openSheet(title: string, body: HTMLElement, onClose?: () => void): () => void {
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
+    onClose?.();
     root.classList.remove('open');
     document.removeEventListener('keydown', onKey);
     setTimeout(() => root.remove(), 200);

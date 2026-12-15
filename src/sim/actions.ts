@@ -10,7 +10,8 @@ import { onHit } from './bossMechanics';
 import { byNearestColumn, expandShape, frontRow, isAdjacent, isCellFree, ROWS } from './grid';
 import { isNegative, isShared, selectTarget, signalOf } from './habits';
 import { SPELLPOWER } from '../data/spellpower';
-import { attackerPassiveMult, giveSp, targetPassiveMult } from './passives';
+import { LEGENDARY_NUMBERS, RUNE_NUMBERS } from '../data/gear';
+import { attackerPassiveMult, giveSp, hasLegendary, targetPassiveMult } from './passives';
 import { chance, nextRange } from './rng';
 import {
   byId, getStatus, hasStatus, hpPct, living, other, removeStatus,
@@ -158,6 +159,7 @@ function guardianHeal(s: BattleState, ctx: TurnCtx, target: CombatantState): voi
 
 export function heal(s: BattleState, ctx: TurnCtx, target: CombatantState, amount: number): number {
   if (!target.alive || amount <= 0) return 0;
+  if (hasLegendary(target, 'mossweave_mantle')) amount = Math.floor(amount * (1 + LEGENDARY_NUMBERS.mossweaveHealPct / 100));
   const cap = target.side === 'player' && s.rules.healCapPct ? Math.floor((target.maxHp * s.rules.healCapPct) / 100) : target.maxHp;
   const gained = Math.max(0, Math.min(amount, cap - target.hp));
   target.hp += gained;
@@ -199,6 +201,8 @@ export function computeDamage(
   dmg *= nextRange(s, VARIANCE[0], VARIANCE[1]);
   if (area) dmg *= AREA_MULT;
   if (isAuto && attacker.spMax >= 0) dmg *= SPELLPOWER.autoMult;
+  if (isAuto && attacker.gear?.auto) dmg *= 1 + attacker.gear.auto / 100;
+  if (attacker.lastAttackerId === target.id && hasLegendary(attacker, 'grudgebite')) dmg *= 1 + LEGENDARY_NUMBERS.grudgePct / 100;
   // Attacker side bonuses
   if (attacker.subRole === 'striker' && target.hp / target.maxHp < PASSIVES.strikerExecuteThreshold) dmg *= 1 + PASSIVES.strikerExecuteBonus;
   if (row === ROWS - 1) {
@@ -242,18 +246,36 @@ function resolveHits(s: BattleState, ctx: TurnCtx, actor: CombatantState, move: 
   return expandShape(primary, move.shape, pool);
 }
 
+/** A move at a fraction of its power (Echo rune). */
+function scaledMove(move: MoveDef, f: number): MoveDef {
+  return {
+    ...move,
+    power: Math.floor(move.power * f),
+    effects: move.effects.map((e) =>
+      e.type === 'heal' ? { ...e, power: Math.floor(e.power * f) } : e.type === 'shield' ? { ...e, amount: Math.floor(e.amount * f) } : e),
+  };
+}
+
 export function performMove(
-  s: BattleState, ctx: TurnCtx, actor: CombatantState, move: MoveDef, targetIds: string[], charged: boolean,
+  s: BattleState, ctx: TurnCtx, actor: CombatantState, move0: MoveDef, targetIds: string[], charged: boolean, echo = false,
 ): string[] {
+  // Runes sit on abilities, never on the auto-attack (even when a habit aims it).
+  const rune = move0.id !== actor.auto ? actor.gear?.runes[move0.id] : undefined;
+  const move = rune === 'spread' && move0.shape === 'single' ? { ...move0, shape: 'splash' as const } : move0;
+  if (rune === 'spread' && move !== move0 && !echo) ctx.notes.push('Spread rune: Splash');
   const hits = resolveHits(s, ctx, actor, move, targetIds);
   const area = move.shape !== 'single';
   let healed = 0;
+  let dealt = 0;
+  let killed = false;
   for (const t of hits) {
     if (!t.alive) continue;
     if (move.power > 0 && move.side === 'enemy') {
       const dmg = computeDamage(s, actor, move, t, area, charged, ctx.auto);
       t.lastAttackerId = actor.id;
       const lost = takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`, move.element);
+      dealt += dmg;
+      if (!t.alive) killed = true;
       onPassiveHit(s, ctx, actor, t, lost);
       if (actor.subRole === 'brawler') heal(s, ctx, actor, Math.floor(dmg * PASSIVES.brawlerLifesteal));
       if (move.range === 'melee' && hasStatus(t, 'thorned') && actor.alive) {
@@ -265,14 +287,25 @@ export function performMove(
       if (!t.alive && e.type !== 'heal') continue;
       switch (e.type) {
         case 'status':
-          if (e.chance === undefined || chance(s, e.chance)) applyStatus(s, ctx, actor, t, e.status, { turns: e.turns, value: e.value });
+          if (e.chance === undefined || chance(s, e.chance)) {
+            let turns = e.turns;
+            if (rune === 'linger') {
+              const d = e.turns ?? statusDef(e.status).turns;
+              if (d !== undefined) turns = d + 1;
+            }
+            applyStatus(s, ctx, actor, t, e.status, { turns, value: e.value });
+          }
           break;
         case 'shield':
           giveShield(s, ctx, actor, t, e.amount);
           break;
         case 'heal': {
           const bonus = actor.passive?.type === 'heal_bonus' ? 1 + actor.passive.pct / 100 : 1;
-          healed += heal(s, ctx, t, Math.floor(((e.power * actor.mag) / HEAL_DIVISOR) * bonus));
+          const want = Math.floor(((e.power * actor.mag) / HEAL_DIVISOR) * bonus);
+          const got = heal(s, ctx, t, want);
+          healed += got;
+          // Overflow Lantern: what didn't fit becomes Shield.
+          if (hasLegendary(actor, 'overflow_lantern') && t.alive && want > got) giveShield(s, ctx, actor, t, want - got);
           break;
         }
         case 'charge_gift':
@@ -303,7 +336,40 @@ export function performMove(
     const self = heal(s, ctx, actor, Math.floor(healed * PASSIVES.menderSelfHeal));
     if (self > 0) ctx.notes.push(`Mender passive +${self}`);
   }
-  return hits.map((h) => h.id);
+  const ids = hits.map((h) => h.id);
+  // Fang of the Pack: auto-attacks also hit a Splash around the target at 40%.
+  if (ctx.auto && !echo && move.shape === 'single' && move.side === 'enemy' && move.power > 0 && hits[0] && hasLegendary(actor, 'fang_of_the_pack')) {
+    const pool = living(s, other(actor.side));
+    for (const t of expandShape(hits[0], 'splash', pool)) {
+      if (t === hits[0] || !t.alive) continue;
+      const dmg = Math.max(1, Math.floor((computeDamage(s, actor, move, t, false, charged, true) * LEGENDARY_NUMBERS.fangSplashPct) / 100));
+      t.lastAttackerId = actor.id;
+      takeDamage(s, ctx, t, dmg, `${actor.name}'s Fang of the Pack`, move.element);
+      dealt += dmg;
+      if (!t.alive) killed = true;
+      ids.push(t.id);
+    }
+  }
+  if (killed && !echo && hasLegendary(actor, 'quickblade')) {
+    ctx.chargeRefund += LEGENDARY_NUMBERS.quickbladeCharge;
+    ctx.notes.push(`Quickblade +${LEGENDARY_NUMBERS.quickbladeCharge} charge`);
+  }
+  if (rune === 'siphon' && dealt > 0 && actor.alive) {
+    const got = heal(s, ctx, actor, Math.floor((dealt * RUNE_NUMBERS.siphonPct) / 100));
+    if (got > 0) ctx.notes.push(`Siphon rune +${got}`);
+  }
+  if (rune === 'haste' && !echo) {
+    ctx.chargeRefund += RUNE_NUMBERS.hasteCharge;
+    ctx.notes.push(`Haste rune +${RUNE_NUMBERS.hasteCharge} charge`);
+  }
+  if (rune === 'echo' && !echo && actor.alive && chance(s, RUNE_NUMBERS.echoChance)) {
+    const again = targetIds.filter((id) => byId(s, id)?.alive);
+    if (again.length) {
+      ctx.notes.push(`Echo rune: ${move0.name} fires again at half power`);
+      performMove(s, ctx, actor, scaledMove(move0, RUNE_NUMBERS.echoPower), again, charged, true);
+    }
+  }
+  return ids;
 }
 
 /** Passives that trigger when an attack lands: Hoarder, Ink Reserve, auto-attack statuses, Moon Dust. */
@@ -382,6 +448,9 @@ export function performAction(
   switch (action) {
     case 'guard':
       applyStatus(s, ctx, actor, actor, 'guarding');
+      if (hasLegendary(actor, 'stoneheart_plate')) {
+        giveShield(s, ctx, actor, actor, Math.max(1, Math.floor((actor.maxHp * LEGENDARY_NUMBERS.stoneheartShieldPct) / 100)));
+      }
       return [actor.id];
     case 'wait':
       ctx.chargeRefund += 50;
@@ -427,6 +496,9 @@ function taunt(s: BattleState, ctx: TurnCtx, actor: CombatantState, targets: Com
   if (actor.subRole === 'warden') {
     for (const a of living(s, actor.side)) if (a !== actor && isAdjacent(actor, a)) giveShield(s, ctx, actor, a, PASSIVES.wardenTauntShield);
   }
+  if (hasLegendary(actor, 'tidecallers_shell') && giveSp(actor, LEGENDARY_NUMBERS.tidecallerSp)) {
+    ctx.notes.push(`Tidecaller’s Shell +${LEGENDARY_NUMBERS.tidecallerSp} SP`);
+  }
   ctx.notes.push(`${actor.name} taunts ${targets.map((t) => t.name).join(', ')}`);
 }
 
@@ -471,7 +543,13 @@ export function emitSignal(s: BattleState, ctx: TurnCtx, actor: CombatantState, 
     ctx.notes.push('Silenced: Signal failed');
     return;
   }
-  for (const a of living(s, actor.side)) if (a !== actor) a.heard.push({ signal: sig, senderId: actor.id });
+  const choir = hasLegendary(actor, 'choirstone');
+  for (const a of living(s, actor.side)) {
+    if (a === actor) continue;
+    a.heard.push({ signal: sig, senderId: actor.id });
+    if (choir) a.charge += LEGENDARY_NUMBERS.choirCharge;
+  }
+  if (choir) ctx.notes.push(`Choirstone: listeners +${LEGENDARY_NUMBERS.choirCharge} charge`);
   ctx.signals.push(sig);
   let refund = 0;
   if (actor.subRole === 'tactician') refund += PASSIVES.tacticianSignalRefund;
