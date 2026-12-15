@@ -12,6 +12,7 @@ import { devAddSeeds, devClear, devLoot, devRankUp, sandboxState } from '../../g
 import { rankProgress, shopOpen } from '../../game/progression';
 import { exportSave, fromSave, importSave, toSave } from '../../game/save';
 import { setSound, soundOn } from '../sound';
+import { setThemePref, themePref, type ThemePref } from '../theme';
 import { openSheet } from '../components/sheet';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
@@ -144,6 +145,12 @@ export function tamerScreen(nav: Nav): HTMLElement {
     h('label', { class: 'toggle' },
       h('input', { type: 'checkbox', checked: soundOn(), onchange: (e: Event) => setSound((e.target as HTMLInputElement).checked) }),
       ' Sound effects'),
+    h('div', { class: 'theme-row' }, h('span', {}, 'Theme'),
+      h('div', { class: 'segs', role: 'group', 'aria-label': 'Theme' },
+        ...(['auto', 'light', 'dark'] as ThemePref[]).map((p) => h('button', {
+          class: 'seg', 'aria-pressed': String(themePref() === p),
+          onclick: () => { setThemePref(p); nav.rerender(); },
+        }, p === 'auto' ? 'Auto' : p === 'light' ? 'Light' : 'Dark')))),
     h('h4', {}, 'Save'),
     h(
       'div',

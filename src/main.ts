@@ -1,6 +1,9 @@
 import './style.css';
 import { mountBehemothDebug } from './debug/behemothPage';
 import { mountApp } from './ui/app';
+import { applyTheme } from './ui/theme';
+
+applyTheme();
 
 const root = document.getElementById('app')!;
 

@@ -6,6 +6,15 @@ import type { BattleResult, Frame, FrameUnit, LogEvent } from '../sim/battle';
 import { ELEMENT_COLORS, spriteImage } from './art';
 import { play as playSfx, type Sfx } from './sound';
 
+/** Canvas colours for the light and dark themes (the page's data-theme). */
+const PALETTES = {
+  light: { front: 'rgba(31,138,133,0.09)', back: 'rgba(255,255,255,0.65)', gridLine: 'rgba(23,54,64,0.10)', mid: 'rgba(23,54,64,0.18)', ink: '#173640', letter: 'rgba(23,54,64,0.85)', barBg: 'rgba(23,54,64,0.18)', strike: '23,54,64', strikeA: 0.55, halo: 'rgba(255,255,255,0.95)', heal: '#1f9a63', hurt: '#c0392b', tick: 'rgba(23,54,64,0.5)' },
+  dark: { front: 'rgba(60,194,178,0.12)', back: 'rgba(255,255,255,0.05)', gridLine: 'rgba(226,244,240,0.10)', mid: 'rgba(226,244,240,0.22)', ink: '#e2f4f0', letter: 'rgba(226,244,240,0.85)', barBg: 'rgba(0,0,0,0.45)', strike: '226,244,240', strikeA: 0.6, halo: 'rgba(11,29,34,0.95)', heal: '#5fd08a', hurt: '#ff7a68', tick: 'rgba(226,244,240,0.5)' },
+};
+function pal(): (typeof PALETTES)['light'] {
+  return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? PALETTES.dark : PALETTES.light;
+}
+
 const TICKS_PER_SECOND = 8; // at 1×
 const SAME_TICK_STAGGER = 0.35; // ticks between events that share a tick
 const FLOAT_TICKS = 9;
@@ -280,15 +289,15 @@ export class BattleView {
       for (let r = 0; r < 3; r++)
         for (let c = 0; c < this.cols; c++) {
           const rc = this.rectOf(side, { row: r, col: c }, { rows: 1, cols: 1 });
-          ctx.fillStyle = r === 0 ? 'rgba(31,138,133,0.09)' : 'rgba(255,255,255,0.65)';
-          ctx.strokeStyle = 'rgba(23,54,64,0.10)';
+          ctx.fillStyle = r === 0 ? pal().front : pal().back;
+          ctx.strokeStyle = pal().gridLine;
           roundRect(ctx, rc.x + 2, rc.y + 2, rc.w - 4, rc.h - 4, 8);
           ctx.fill();
           ctx.stroke();
         }
     }
     const midY = g.enemyTop + g.cs * 3 + g.gap / 2;
-    ctx.strokeStyle = 'rgba(23,54,64,0.18)';
+    ctx.strokeStyle = pal().mid;
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
     ctx.moveTo(g.x0, midY);
@@ -305,7 +314,7 @@ export class BattleView {
     const hop = active && alive ? Math.abs(Math.sin(this.clock * 4)) * area * 0.06 : 0;
     const sy = y + hgt * 0.86 - area - hop;
     if (!info.img.complete || !info.img.naturalWidth) {
-      ctx.fillStyle = 'rgba(23,54,64,0.85)';
+      ctx.fillStyle = pal().letter;
       ctx.font = `700 ${Math.floor(area * 0.42)}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -338,7 +347,7 @@ export class BattleView {
     roundRect(ctx, x, y, w, hgt, 10);
     ctx.fill();
     ctx.lineWidth = active ? 3 : 1.5;
-    ctx.strokeStyle = active ? '#173640' : info.color + 'aa';
+    ctx.strokeStyle = active ? pal().ink : info.color + 'aa';
     ctx.stroke();
     ctx.lineWidth = 1;
     this.drawSprite(info, x, y, w, hgt, u.alive, active);
@@ -370,14 +379,14 @@ export class BattleView {
     const bh = Math.max(5, Math.floor(r.h * 0.07));
     const by = y + hgt - bh - 4;
     const bw = w - 8;
-    ctx.fillStyle = 'rgba(23,54,64,0.18)';
+    ctx.fillStyle = pal().barBg;
     ctx.fillRect(x + 4, by, bw, bh);
     const pct = Math.max(0, u.hp / u.maxHp);
     ctx.fillStyle = pct > 0.5 ? '#2fae7a' : pct > 0.25 ? '#f0b400' : '#d4513f';
     ctx.fillRect(x + 4, by, bw * pct, bh);
     // Spellpower bar (player creatures; enemies have unlimited SP)
     if (u.spMax > 0) {
-      ctx.fillStyle = 'rgba(23,54,64,0.18)';
+      ctx.fillStyle = pal().barBg;
       ctx.fillRect(x + 4, by + bh + 1, bw, 3);
       ctx.fillStyle = '#9b8cf0';
       ctx.fillRect(x + 4, by + bh + 1, (bw * Math.max(0, u.sp)) / u.spMax, 3);
@@ -446,7 +455,7 @@ export class BattleView {
         if (r.targetId === ev.actorId) continue;
         const b = this.center(r.targetId, byId);
         if (!b) continue;
-        ctx.strokeStyle = r.hpDelta > 0 ? `rgba(47,174,122,${alpha})` : `rgba(23,54,64,${alpha * 0.55})`;
+        ctx.strokeStyle = r.hpDelta > 0 ? `rgba(47,174,122,${alpha})` : `rgba(${pal().strike},${alpha * pal().strikeA})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(a.cx, a.cy);
@@ -511,10 +520,10 @@ export class BattleView {
         ctx.globalAlpha = 1 - age;
         ctx.font = `${Math.floor(20 + 5 * (1 - age))}px 'Jersey 10', system-ui, sans-serif`;
         ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.strokeStyle = pal().halo;
         const y = b.cy - b.h * 0.15 - age * b.h * 0.45;
         ctx.strokeText(text, b.cx, y);
-        ctx.fillStyle = r.hpDelta > 0 ? '#1f9a63' : '#c0392b';
+        ctx.fillStyle = r.hpDelta > 0 ? pal().heal : pal().hurt;
         ctx.fillText(text, b.cx, y);
       }
     }
@@ -525,7 +534,7 @@ export class BattleView {
   private drawTick(): void {
     const ctx = this.ctx;
     ctx.font = "14px 'Jersey 10', ui-monospace, monospace";
-    ctx.fillStyle = 'rgba(23,54,64,0.5)';
+    ctx.fillStyle = pal().tick;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillText(`tick ${Math.min(Math.floor(this.clock), this.result!.ticks)}`, this.cssW - 6, 4);

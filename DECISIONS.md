@@ -425,3 +425,12 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - **Splash:** shown on every launch. The title sits under a light sky and the creatures hop onto a seafoam hill: your own species first (highest level first), then catchable ones up to 12. Tapping anywhere, or pressing Enter or Space, opens the game. Catching up and the "While you were away" summary wait until the splash is gone, so they don't flash behind it.
 - **Battle canvas:** redrawn for a light background. The grid is white with a teal Front row, and the bars and floating numbers use the same palette. Element tile colours are unchanged.
 - **Other:** the service worker cache was bumped to `instinct-v2` so installed copies pick up the new font and colours. The manifest and theme colour are seafoam.
+
+## Dark mode
+
+- Dark is a night version of Tide Pool, not a separate palette: the same teal accent, seafoam and sun hues on deep teal water (#0e2127 background, #15303a panels). Every colour in style.css now comes from a variable; the dark values live under `:root[data-theme='dark']`.
+- The theme is a UI preference, like sound: Tamer → Settings → Theme (Auto / Light / Dark), kept in localStorage (`instinct.theme`), not in the save, so it doesn't sync with exported saves. Auto follows the device and updates live when the device switches.
+- `src/ui/theme.ts` sets `<html data-theme>` before the app mounts and updates the browser bar colour (meta theme-color). The manifest's colours stay light: a manifest can't vary by theme.
+- The battle canvas takes its grid, bar, line and number colours from a small light/dark palette that it reads each frame. Element and status colours are the same in both themes.
+- The splash becomes night: a crescent moon in place of the sun, a few stars, darker hills.
+- Service worker cache bumped to instinct-v3.
