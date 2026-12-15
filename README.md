@@ -1,6 +1,6 @@
 # Instinct
 
-A mobile-first idle creature-collecting game where you script your creatures' habits and watch them fight. See `DESIGN.md` for the full spec and `DECISIONS.md` for interpretation notes.
+A mobile-first idle creature-collecting game where you script your creatures' habits and watch them fight. Since M8, auto-attacks do most of the damage and abilities spend spellpower that has to last the whole expedition. See `DESIGN.md` for the full spec and `DECISIONS.md` for interpretation notes.
 
 ## Develop
 

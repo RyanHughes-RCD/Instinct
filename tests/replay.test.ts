@@ -143,11 +143,12 @@ describe('re-sim', () => {
 
 describe('M4 acceptance: find and fix a wipe without leaving the replay', () => {
   it('Veteran Behemoth wipe → read the faint → add the tank swap → re-sim wins', () => {
+    // M8: level 13 and Mend at 60%, so the healer still has SP when the boss arrives (see expedition.test.ts).
     const noSwap = [
       lv12('a', 'cragling', 0, 1),
       lv12('b', 'bramblehorn', 0, 0, [h('always', 'nearest_enemy', 'horn_jab')]),
-      lv12('s', 'sporeling', 2, 1, heal),
-    ];
+      lv12('s', 'sporeling', 2, 1, [h('ally_hp_below', 'lowest_hp_ally', 'mend', 60)]),
+    ].map((p) => ({ ...p, level: 13 }));
     let checked = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const e0 = startExpedition({ type: 'brutes', difficulty: 'veteran', duo: false, autoRepeat: false }, noSwap, seed, T0) as ExpeditionState;

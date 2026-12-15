@@ -17,14 +17,12 @@ export function behemothScenario(withTankSwap: boolean): { player: CreatureInsta
     },
     {
       uid: 'p-bramblehorn', speciesId: 'bramblehorn', level: LEVEL, cell: { row: 0, col: 1 },
-      habits: [...swap, { condition: 'always', target: 'nearest_enemy', action: 'horn_jab', enabled: true }],
+      habits: [...swap],
     },
     {
       uid: 'p-sporeling', speciesId: 'sporeling', level: LEVEL, cell: { row: 2, col: 1 },
-      habits: [
-        { condition: 'ally_hp_below', param: 80, target: 'lowest_hp_ally', action: 'mend', enabled: true },
-        { condition: 'always', target: 'lowest_hp_enemy', action: 'spore_cloud', enabled: true },
-      ],
+      // M8: Mend costs SP, so the healer waits until someone is hurt and auto-attacks otherwise.
+      habits: [{ condition: 'ally_hp_below', param: 60, target: 'lowest_hp_ally', action: 'mend', enabled: true }],
     },
   ];
   const enemy: CreatureInstance[] = [

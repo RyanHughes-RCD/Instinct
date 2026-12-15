@@ -10,7 +10,7 @@ export const START_LEVEL = 3;
 /** The starter's one habit: always → nearest enemy → its first attack. */
 export const STARTER_HABIT: Record<(typeof STARTERS)[number], Habit> = {
   emberwyrm: { condition: 'always', target: 'nearest_enemy', action: 'flame_spit', enabled: true },
-  sporeling: { condition: 'always', target: 'nearest_enemy', action: 'spore_cloud', enabled: true },
+  sporeling: { condition: 'always', target: 'nearest_enemy', action: 'spore_pop', enabled: true },
   mantiss: { condition: 'always', target: 'nearest_enemy', action: 'scythe_dash', enabled: true },
 };
 

@@ -54,7 +54,11 @@ describe('Mythic affixes', () => {
     for (const c of s.combatants.filter((c) => c.side === 'enemy')) {
       expect(c.statuses.find((x) => x.id === 'shielded')?.value).toBe(20);
     }
-    for (const c of s.combatants.filter((c) => c.side === 'player')) expect(c.statuses).toHaveLength(0);
+    // Only the enemy side is Warded; a player creature's own start-of-fight passive (Bedrock) is separate.
+    for (const c of s.combatants.filter((c) => c.side === 'player')) {
+      expect(c.statuses.filter((x) => x.value === 20)).toHaveLength(0);
+      if (c.passive?.type !== 'start_shield' && c.passive?.type !== 'start_status') expect(c.statuses).toHaveLength(0);
+    }
   });
 
   it('Crumbling caps healing on the party at 80%', () => {

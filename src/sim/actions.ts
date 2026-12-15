@@ -9,6 +9,8 @@ import type { ActionId, MoveDef, SignalId, StatusId, TargetId } from '../data/ty
 import { onHit } from './bossMechanics';
 import { byNearestColumn, expandShape, frontRow, isAdjacent, isCellFree, ROWS } from './grid';
 import { isNegative, isShared, selectTarget, signalOf } from './habits';
+import { SPELLPOWER } from '../data/spellpower';
+import { attackerPassiveMult, giveSp, targetPassiveMult } from './passives';
 import { chance, nextRange } from './rng';
 import {
   byId, getStatus, hasStatus, hpPct, living, other, removeStatus,
@@ -24,10 +26,12 @@ export type TurnCtx = {
   signals: SignalId[];
   /** Extra charge returned to the actor (Wait, Signal refunds). */
   chargeRefund: number;
+  /** This turn's action is the actor's auto-attack (for auto-attack passives). */
+  auto: boolean;
 };
 
 export function newCtx(): TurnCtx {
-  return { results: [], notes: [], signals: [], chargeRefund: 0 };
+  return { results: [], notes: [], signals: [], chargeRefund: 0, auto: false };
 }
 
 function result(ctx: TurnCtx, id: string): TargetResult {
@@ -46,6 +50,10 @@ export function applyStatus(
   id: StatusId, opts: { turns?: number; value?: number; stacks?: number } = {},
 ): void {
   if (!target.alive) return;
+  if (target.passive?.type === 'status_immune' && target.passive.status === id) {
+    ctx.notes.push(`${target.name} is immune to ${id}`);
+    return;
+  }
   const def = statusDef(id);
   let turns: number | null = opts.turns ?? def.turns ?? null;
   if (turns !== null && source) {
@@ -68,6 +76,7 @@ export function applyStatus(
 }
 
 function giveShield(s: BattleState, ctx: TurnCtx, source: CombatantState, target: CombatantState, amount: number): void {
+  if (source.passive?.type === 'shield_bonus') amount = Math.floor(amount * (1 + source.passive.pct / 100));
   applyStatus(s, ctx, source, target, 'shielded', { value: amount });
 }
 
@@ -105,6 +114,13 @@ export function faint(s: BattleState, ctx: TurnCtx, c: CombatantState, cause: st
   // Anyone this creature had taunted is released.
   for (const x of s.combatants) if (x.tauntedBy === c.id) x.tauntedBy = null;
   ctx.notes.push(`${c.name} fainted (${cause})`);
+  // Loyal Bones: allies with an ally_faint passive answer the loss.
+  for (const a of living(s, c.side)) {
+    if (a.passive?.type !== 'ally_faint') continue;
+    const got = giveSp(a, a.passive.sp);
+    a.charge += a.passive.charge;
+    ctx.notes.push(`${a.name}: ${got ? `+${got} SP, ` : ''}+${a.passive.charge} charge (ally fainted)`);
+  }
 }
 
 /** Apply damage after all multipliers: shields absorb first. Returns HP actually lost. */
@@ -123,7 +139,21 @@ export function takeDamage(s: BattleState, ctx: TurnCtx, target: CombatantState,
   target.hp -= lost;
   result(ctx, target.id).hpDelta -= lost;
   if (target.hp <= 0) faint(s, ctx, target, cause, element);
+  else if (lost > 0) guardianHeal(s, ctx, target);
   return lost;
+}
+
+/** Second Wind: once per fight, an ally with guardian_heal heals a creature that drops below the line. */
+function guardianHeal(s: BattleState, ctx: TurnCtx, target: CombatantState): void {
+  for (const g of living(s, target.side)) {
+    const p = g.passive;
+    if (p?.type !== 'guardian_heal' || g.passiveUses > 0) continue;
+    if ((target.hp / target.maxHp) * 100 >= p.belowPct) return;
+    g.passiveUses += 1;
+    const got = heal(s, ctx, target, Math.floor((p.power * g.mag) / HEAL_DIVISOR));
+    ctx.notes.push(`${g.name}'s Second Wind heals ${target.name} +${got}`);
+    return;
+  }
 }
 
 export function heal(s: BattleState, ctx: TurnCtx, target: CombatantState, amount: number): number {
@@ -159,7 +189,7 @@ export function attackStat(c: CombatantState, kind: MoveDef['kind']): number {
 }
 
 export function computeDamage(
-  s: BattleState, attacker: CombatantState, move: MoveDef, target: CombatantState, area: boolean, charged: boolean,
+  s: BattleState, attacker: CombatantState, move: MoveDef, target: CombatantState, area: boolean, charged: boolean, isAuto = false,
 ): number {
   const a = attackStat(attacker, move.kind);
   const row = frontRow(target);
@@ -168,6 +198,7 @@ export function computeDamage(
   dmg *= ROW_MULT[Math.min(row, ROW_MULT.length - 1)];
   dmg *= nextRange(s, VARIANCE[0], VARIANCE[1]);
   if (area) dmg *= AREA_MULT;
+  if (isAuto && attacker.spMax >= 0) dmg *= SPELLPOWER.autoMult;
   // Attacker side bonuses
   if (attacker.subRole === 'striker' && target.hp / target.maxHp < PASSIVES.strikerExecuteThreshold) dmg *= 1 + PASSIVES.strikerExecuteBonus;
   if (row === ROWS - 1) {
@@ -176,6 +207,7 @@ export function computeDamage(
   }
   if (charged && s.bonds[attacker.side].includes('wyrmkin')) dmg *= 1 + BOND_NUMBERS.wyrmkinChargedBonus;
   if (s.rules.frenzied && attacker.side === 'enemy' && attacker.hp / attacker.maxHp < FRENZY_THRESHOLD) dmg *= 1 + FRENZY_BONUS;
+  dmg *= attackerPassiveMult(attacker, target, isAuto);
   // Target side modifiers
   dmg *= targetTakenMult(target);
   return Math.max(1, Math.floor(dmg));
@@ -188,7 +220,7 @@ function targetTakenMult(target: CombatantState): number {
   const sunder = getStatus(target, 'sunder');
   if (sunder) m *= 1 + STATUS_NUMBERS.sunderPerStack * sunder.stacks;
   if (hasStatus(target, 'exposed')) m *= 1 + STATUS_NUMBERS.exposedTaken;
-  return m;
+  return m * targetPassiveMult(target);
 }
 
 // ---------------------------------------------------------------- moves
@@ -219,9 +251,10 @@ export function performMove(
   for (const t of hits) {
     if (!t.alive) continue;
     if (move.power > 0 && move.side === 'enemy') {
-      const dmg = computeDamage(s, actor, move, t, area, charged);
+      const dmg = computeDamage(s, actor, move, t, area, charged, ctx.auto);
       t.lastAttackerId = actor.id;
       const lost = takeDamage(s, ctx, t, dmg, `${actor.name}'s ${move.name}`, move.element);
+      onPassiveHit(s, ctx, actor, t, lost);
       if (actor.subRole === 'brawler') heal(s, ctx, actor, Math.floor(dmg * PASSIVES.brawlerLifesteal));
       if (move.range === 'melee' && hasStatus(t, 'thorned') && actor.alive) {
         takeDamage(s, ctx, actor, Math.max(1, Math.floor(dmg * STATUS_NUMBERS.thornsReflect)), `${t.name}'s thorns`);
@@ -237,9 +270,11 @@ export function performMove(
         case 'shield':
           giveShield(s, ctx, actor, t, e.amount);
           break;
-        case 'heal':
-          healed += heal(s, ctx, t, Math.floor((e.power * actor.mag) / HEAL_DIVISOR));
+        case 'heal': {
+          const bonus = actor.passive?.type === 'heal_bonus' ? 1 + actor.passive.pct / 100 : 1;
+          healed += heal(s, ctx, t, Math.floor(((e.power * actor.mag) / HEAL_DIVISOR) * bonus));
           break;
+        }
         case 'charge_gift':
           t.charge += e.amount;
           ctx.notes.push(`${t.name} +${e.amount} charge`);
@@ -269,6 +304,25 @@ export function performMove(
     if (self > 0) ctx.notes.push(`Mender passive +${self}`);
   }
   return hits.map((h) => h.id);
+}
+
+/** Passives that trigger when an attack lands: Hoarder, Ink Reserve, auto-attack statuses, Moon Dust. */
+function onPassiveHit(s: BattleState, ctx: TurnCtx, actor: CombatantState, t: CombatantState, lost: number): void {
+  const p = actor.passive;
+  if (p?.type === 'kill_sp' && !t.alive && giveSp(actor, p.sp)) ctx.notes.push(`${actor.name}: +${p.sp} SP (killing blow)`);
+  const tp = t.passive;
+  if (tp?.type === 'sp_when_hit' && t.alive) {
+    t.hitsTaken += 1;
+    if (t.hitsTaken % tp.every === 0 && giveSp(t, 1)) ctx.notes.push(`${t.name}: +1 SP (hit ${t.hitsTaken})`);
+  }
+  if (!ctx.auto || !p) return;
+  if (p.type === 'auto_status' && t.alive && chance(s, p.chance)) applyStatus(s, ctx, actor, t, p.status);
+  if (p.type === 'auto_lifeline' && lost > 0) {
+    const allies = living(s, actor.side);
+    const low = allies.reduce((a, b) => (hpPct(b) < hpPct(a) ? b : a), allies[0]);
+    const got = low ? heal(s, ctx, low, Math.floor((lost * p.pct) / 100)) : 0;
+    if (got > 0) ctx.notes.push(`Moon Dust heals ${low.name} +${got}`);
+  }
 }
 
 function interrupt(ctx: TurnCtx, t: CombatantState): void {
@@ -423,6 +477,13 @@ export function emitSignal(s: BattleState, ctx: TurnCtx, actor: CombatantState, 
   if (actor.subRole === 'tactician') refund += PASSIVES.tacticianSignalRefund;
   if (s.bonds[actor.side].includes('fae')) refund += BOND_NUMBERS.faeExtraRefund;
   ctx.chargeRefund += refund;
+  const p = actor.passive;
+  if (p?.type === 'signal_sp' && actor.passiveUses < p.perFight) {
+    actor.passiveUses += 1;
+    let n = 0;
+    for (const a of living(s, actor.side)) if (a !== actor && giveSp(a, 1)) n++;
+    if (n) ctx.notes.push(`Lantern Oil: +1 SP to ${n} all${n > 1 ? 'ies' : 'y'}`);
+  }
 }
 
 /** Start or immediately use a move that needs Charging. */

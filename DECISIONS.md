@@ -321,3 +321,32 @@ DESIGN.md ends at M6; "more families' species" is the first out-of-scope item, a
   - Frostdrake topped the Casters, so Glacier Lance went from 80 to 70 power.
   - Krakling trailed the Wardens, so it got +8 HP and +1 DEF, and its moves +4 power. With sensible habits (Taunt, grab the Back row) it now matches Ossuary Hound.
 - **Art.** Made with the same PixelLab settings as M6 (see "Sprites" above).
+
+## Milestone 8 (auto-attacks, spellpower, species passives)
+
+DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "Gear and runes (M9)" and "Banners and pulls (M10)", plus milestones M7–M10. Only M8 is built.
+
+**Auto-attacks**
+- The auto-attack is the existing default action, now free and explicit: a species' `auto` move, or `moves[0]` if unset. The default log note is now "no habit matched → auto-attack".
+- Five supports had no plain ranged hit first, so they got a new auto-attack move (Power 14, ranged, stage 1): Sporeling Spore Pop, Driplet Droplet, Hushfin Fin Flick, Echobat Wing Buffet, Lunahare Petal Toss. Pyrrhox auto-attacks with Claw and Cindermite with Spark (their old second moves), so Blaze Rush and Singe become abilities. Thornvine's Lash is now ranged and is its auto-attack, so Hexers can fight from the Back row.
+- Player auto-attacks deal **×1.5** (`SPELLPOWER.autoMult`). Without it, fights ran long enough that the healer always ran dry: the Behemoth check timed out at 300 ticks in every variant. At ×1.5 the M1 check holds exactly as before (50/50 with the swap, 0/50 without).
+- Wild Habits' `move:0` now means the auto-attack and `move:1` the first ability, so prepending auto-attacks didn't shift them.
+
+**Spellpower**
+- SP costs live on moves (`sp`), with a fallback by shape (single 2, area 3, charged 2 + turns, max 4). Shared actions: Guard, Swap, Wait and Signals free; Taunt, Shield, Interrupt and Cleanse 1.
+- A habit it can't afford is skipped with "needs N SP, has M", like any other skip reason, so the replay explains it.
+- Spell capacity by sub-role: Bulwark 6, Brawler 6, Warden 7, Striker 6, Caster 10, Skirmisher 6, **Mender 16**, Hexer 9, Tactician 9; +1 at levels 5/10/15/20/25/30; Attunement +1 per rank (5 ranks, 150 × rank Seeds). Mender started at 12 in the design draft. At 12 the recommended Mythic Brutes team reached the boss with ~5 SP on its healer and lost 75% of runs; 16 restores the curve while trash still drains it.
+- The **enemy side always has unlimited SP** (stored as `spMax = −1`), including player species used as enemies in tests. That keeps every enemy script, boss and test on the enemy side unchanged.
+- SP is per run: `ExpeditionState.sp` (optional; missing = full, so runs saved before M8 continue). +1 after each won fight to standing creatures, +50% of capacity at the Rest stop, full again on each auto-repeat run or after the snapshot refresh between runs. Fainted creatures keep their SP. `wipeSp` is stored next to `wipeHp` so the wipe replays with the SP it really had.
+- Attunement works on party members too, but a run in progress keeps the capacity it started with (like levels).
+- No save version bump: `attune` and the expedition `sp` fields are optional and validated when present.
+
+**Passives**
+- 24 effect types in `PassiveEffect`, combined into 32 unique passives (a test checks no two species share one). Rolls (auto-attack statuses) use the seeded RNG only for creatures that have them, so Loyal-only parties still never touch the RNG.
+- "Every Nth auto-attack" counts auto-attacks per fight; "first N" passives (Kindled, Lantern Oil, Second Wind) count per fight too.
+- Second Wind (Lunahare) can save itself as well as an ally.
+
+**Balance kit and tests**
+- The kit's habit library was rewritten for the new rules: answers and emergencies cost SP, everything else is a free auto-attack aimed with a habit. Brutes' recommended fifth creature is now a second healer (Driplet), matching DESIGN.md's "healers" for Brutes.
+- New test: at Heroic, the saving team clears 32/32 while a greedy team (always → signature, heal at 90%) clears 10/32 despite reaching the boss in every run.
+- Tests changed on purpose: the stage-1 condition list includes `self_sp_at_least`; the default note says auto-attack; the Warded test ignores Bedrock's own starting shield; the Stun test puts the Hexer on the enemy side (unlimited SP) so it tests the status, not the SP; the Veteran Behemoth expedition and its replay use level 13 with Mend at 60% (10/10 clears with the swap, 10/10 boss wipes without). The Brute pair practice enemies are level 14 so the default layout still loses.

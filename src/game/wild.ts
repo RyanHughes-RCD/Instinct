@@ -1,6 +1,7 @@
 // Eggs from expeditions and scouting, Wild Habits, and the preview fight
 // shown before hatching. Deterministic: every roll comes from a seed.
 
+import { abilityMoves, autoMoveOf } from '../data/spellpower';
 import { DUMMY_PARTY, DUMMY_SEED } from '../data/practice';
 import { moveDef } from '../data/moves';
 import type { EnemyTypeId } from '../data/expeditions';
@@ -48,7 +49,8 @@ export function wildHabitFor(speciesId: string, r: RngState): Habit | null {
   const start = Math.floor(nextFloat(r) * WILD_HABIT_POOL.length);
   for (let k = 0; k < WILD_HABIT_POOL.length; k++) {
     const base = WILD_HABIT_POOL[(start + k) % WILD_HABIT_POOL.length];
-    const action = base.action.startsWith('move:') ? sp.moves[Number(base.action.slice(5))] : base.action;
+    // move:0 is the auto-attack, move:1 the first ability (its signature).
+    const action = base.action === 'move:0' ? autoMoveOf(sp) : base.action.startsWith('move:') ? abilityMoves(sp)[Number(base.action.slice(5)) - 1] : base.action;
     if (!action) continue;
     const habit: Habit = { ...base, action };
     if (validateHabit(speciesId, null, habit, ALL_UNLOCKED).length === 0) return habit;
@@ -82,7 +84,7 @@ export function wildHabits(egg: Pick<Egg, 'speciesId' | 'wildHabit'>): Habit[] {
 /** "Watch a short preview fight": the wild creature against the training dummies. */
 export function previewSource(egg: Egg): ReplaySource {
   const sp = blueprint(egg.speciesId);
-  const ranged = sp.moves.every((m) => moveDef(m)?.range === 'ranged');
+  const ranged = moveDef(autoMoveOf(sp))?.range === 'ranged';
   return {
     title: `Wild ${sp.name}${egg.shiny ? ' ✦' : ''} · preview`,
     party: [{ uid: 'wild', speciesId: egg.speciesId, level: egg.level, cell: { row: ranged ? 2 : 0, col: 1 }, habits: wildHabits(egg) }],

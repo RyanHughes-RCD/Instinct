@@ -375,6 +375,13 @@ export class BattleView {
     const pct = Math.max(0, u.hp / u.maxHp);
     ctx.fillStyle = pct > 0.5 ? '#8fc46a' : pct > 0.25 ? '#e8c950' : '#e05a4f';
     ctx.fillRect(x + 4, by, bw * pct, bh);
+    // Spellpower bar (player creatures; enemies have unlimited SP)
+    if (u.spMax > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x + 4, by + bh + 1, bw, 3);
+      ctx.fillStyle = '#9b8cf0';
+      ctx.fillRect(x + 4, by + bh + 1, (bw * Math.max(0, u.sp)) / u.spMax, 3);
+    }
     const shield = u.statuses.find((s) => s.id === 'shielded');
     if (shield && shield.value > 0) {
       ctx.fillStyle = 'rgba(127,200,232,0.9)';

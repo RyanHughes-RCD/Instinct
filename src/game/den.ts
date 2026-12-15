@@ -11,6 +11,7 @@ import {
 import { MAX_LEVEL, TAMER_XP } from '../data/progression';
 import { blueprint } from '../data/registry';
 import { WILD_BIOMES } from '../data/wild';
+import { attuneCost } from '../data/spellpower';
 import { hash, nextFloat } from '../sim/rng';
 import {
   addBondXp, addCreatureXp, addTamerXp, deriveUnlocks, displayName, scoutingBonusSlots,
@@ -287,6 +288,21 @@ export function trainLevel(st: GameState, uid: string): Result {
   const cost = trainCost(c);
   if (st.tamer.seeds < cost) return `Needs ${cost} Seeds`;
   return withCreature({ ...st, tamer: { ...st.tamer, seeds: st.tamer.seeds - cost } }, uid, (x) => ({ ...x, level: x.level + 1, xp: 0 }));
+}
+
+/** Seeds for this creature's next Attunement rank, or null at the max. */
+export function attuneCostOf(c: OwnedCreature): number | null {
+  return attuneCost(c.attune ?? 0);
+}
+
+/** Attunement: +1 spell capacity for Seeds. Works on party members too; a run in progress keeps its snapshot. */
+export function attune(st: GameState, uid: string): Result {
+  const c = st.roster.find((x) => x.uid === uid);
+  if (!c) return 'No such creature';
+  const cost = attuneCostOf(c);
+  if (cost === null) return 'Fully attuned';
+  if (st.tamer.seeds < cost) return `Needs ${cost} Seeds`;
+  return withCreature({ ...st, tamer: { ...st.tamer, seeds: st.tamer.seeds - cost } }, uid, (x) => ({ ...x, attune: (x.attune ?? 0) + 1 }));
 }
 
 export function releaseSeeds(c: OwnedCreature): number {

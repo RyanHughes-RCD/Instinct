@@ -13,6 +13,7 @@ export type ConditionDef = {
 export const CONDITIONS: ConditionDef[] = [
   { id: 'always', label: 'Always', stage: 1 },
   { id: 'self_hp_below', label: 'My HP < X%', param: 'percent', range: [10, 90], step: 5, stage: 1 },
+  { id: 'self_sp_at_least', label: 'My SP ≥ N', param: 'count', range: [1, 10], step: 1, stage: 1 },
   { id: 'ally_hp_below', label: "Any ally's HP < X%", param: 'percent', range: [10, 90], step: 10, stage: 2 },
   { id: 'first_turn', label: "It's my first turn", stage: 2 },
   { id: 'enemy_hp_below', label: "Any enemy's HP < X%", param: 'percent', range: [10, 90], step: 10, stage: 3 },

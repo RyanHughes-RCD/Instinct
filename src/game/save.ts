@@ -202,6 +202,9 @@ function validateExpedition(e: unknown): string | null {
   if (!Array.isArray(e.results)) return 'expedition.results is invalid';
   if (e.wipedOn !== undefined && !isNum(e.wipedOn)) return 'expedition.wipedOn is invalid';
   if (e.wipeHp !== undefined && (!isObj(e.wipeHp) || !Object.values(e.wipeHp).every(isNum))) return 'expedition.wipeHp is invalid';
+  for (const k of ['sp', 'wipeSp'] as const) {
+    if (e[k] !== undefined && (!isObj(e[k]) || !Object.values(e[k] as object).every(isNum))) return `expedition.${k} is invalid`;
+  }
   return null;
 }
 
@@ -218,6 +221,7 @@ function validate(s: Record<string, unknown>): string | null {
     if (!isNum(c.level) || !isNum(c.bond) || !isNum(c.xp) || !isNum(c.bondXp)) return `creature ${c.uid} has an invalid level, XP or bond`;
     if (!Array.isArray(c.habits) || !c.habits.every(isHabit)) return `creature ${c.uid} has invalid habits`;
     if (c.wildHabit !== undefined && !isHabit(c.wildHabit)) return `creature ${c.uid} has an invalid Wild Habit`;
+    if (c.attune !== undefined && (!isNum(c.attune) || c.attune < 0)) return `creature ${c.uid} has an invalid Attunement`;
   }
   const uids = new Set((s.creatures as { uid: string }[]).map((c) => c.uid));
   if (uids.size !== s.creatures.length) return 'two creatures share a uid';

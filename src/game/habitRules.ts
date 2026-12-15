@@ -1,6 +1,8 @@
 // Static habit validation and picker options for the Habit Editor.
 // Pure: works from species data and the unlock state, not from a battle.
 
+import { actionSpCost, autoMoveOf } from '../data/spellpower';
+import { knownMoves } from '../data/spellpower';
 import { SHARED_ACTIONS, sharedActionDef } from '../data/actions';
 import { CONDITIONS, type ConditionDef } from '../data/conditions';
 import { moveDef } from '../data/moves';
@@ -39,7 +41,7 @@ function cap(s: string): string {
 
 /** The actions a species may ever use: its moves, then role-allowed shared actions. */
 export function actionsFor(sp: SpeciesDef): ActionId[] {
-  return [...sp.moves, ...SHARED_ACTIONS.map((a) => a.id).filter((id) => canUseAction(sp, id))];
+  return [...knownMoves(sp), ...SHARED_ACTIONS.map((a) => a.id).filter((id) => canUseAction(sp, id))];
 }
 
 export function defaultParam(def: ConditionDef): number | string | undefined {
@@ -153,7 +155,9 @@ export function actionOptions(speciesId: string, cell: Cell | null, u: UnlockSta
     actionsFor(sp).map((id) => {
       const lock = lockReason(actionStage(id), u, id);
       const m = moveDef(id);
-      const detail = m ? moveDetail(id) : sharedActionDef(id)?.description;
+      const cost = actionSpCost(id, autoMoveOf(sp));
+      const price = id === autoMoveOf(sp) ? 'Auto-attack · free' : cost ? `${cost} SP` : 'Free';
+      const detail = `${price} · ${m ? moveDetail(id) : sharedActionDef(id)?.description ?? ''}`;
       if (lock) return { id, label: actionLabel(id), state: 'locked', reason: lock, detail };
       // Changing the action may fix the target automatically, so only the Back-row rule greys it out.
       if (m && m.range === 'melee' && cell && cell.row === BACK_ROW)
