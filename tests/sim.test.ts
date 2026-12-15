@@ -202,15 +202,22 @@ describe('battle rules', () => {
 
   it('meets the performance budget (5v5 on 3×4 under 5 ms on average)', () => {
     const { player, enemy } = fiveVsFive();
-    runBattle(player, enemy, 0);
-    // Best of 3 batches: other test files run in parallel and can steal CPU for a while.
+    // Warm up first: the first ~30 battles run before the JIT has optimized
+    // the sim and take over twice as long, which is not what the budget is about.
+    for (let i = 0; i < 40; i++) runBattle(player, enemy, 1000 + i);
+    // Then the best of 5 batches, in CPU time of this worker rather than
+    // wall-clock time: other test files (the week-long economy runs especially)
+    // run in parallel and, on a 2-core CI runner, stretch wall-clock time
+    // without the sim getting any slower.
     const n = 30;
     let best = Infinity;
-    for (let b = 0; b < 3; b++) {
-      const t0 = performance.now();
+    for (let b = 0; b < 5; b++) {
+      const t0 = process.cpuUsage();
       for (let i = 0; i < n; i++) runBattle(player, enemy, b * n + i);
-      best = Math.min(best, (performance.now() - t0) / n);
+      const d = process.cpuUsage(t0);
+      best = Math.min(best, (d.user + d.system) / 1000 / n);
     }
+    if (process.env.PERF_LOG) require('node:fs').appendFileSync(process.env.PERF_LOG, `${best.toFixed(2)}\n`);
     expect(best).toBeLessThan(5);
   });
 });
