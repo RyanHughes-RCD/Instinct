@@ -35,10 +35,11 @@ export const BANNER_EPICS: string[] = BANNER_SPECIES.filter((id) => SPECIES.find
 export const MOONSTONES = {
   /** First boss clear per difficulty. DESIGN.md: 300 / 500 / 800 / 1,200. */
   firstClear: { novice: 100, veteran: 150, heroic: 250, mythic: 400 } as Record<DifficultyId, number>,
-  /** The first boss kill per difficulty each day. DESIGN.md: 20–60 per kill, uncapped. */
-  dailyBoss: { novice: 15, veteran: 25, heroic: 40, mythic: 60 } as Record<DifficultyId, number>,
+  /** Per boss kill, for the first `dailyBossKills` kills per difficulty each day. DESIGN.md: 20–60 per kill, uncapped. */
+  dailyBoss: { novice: 10, veteran: 25, heroic: 40, mythic: 60 } as Record<DifficultyId, number>,
+  dailyBossKills: 3,
   /** First catch of a species (an egg hatching into a new Bestiary entry). DESIGN.md: 50. */
-  firstCatch: 20,
+  firstCatch: 25,
   dayMs: 24 * 60 * 60 * 1000,
 };
 

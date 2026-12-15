@@ -27,7 +27,7 @@ export type BannerState = {
   essence: number;
   creature: { pulls: number; sinceEpic: number; guaranteeFeatured: boolean };
   gear: { pulls: number; sinceLegendary: number };
-  /** The day (days since epoch) and the difficulties whose daily boss bonus was paid that day. */
+  /** The day (days since epoch) and one entry per boss kill paid that day. */
   daily: { day: number; paid: DifficultyId[] };
 };
 
@@ -47,12 +47,12 @@ export function grantMoonstones(st: GameState, n: number): GameState {
   return { ...st, banners: { ...st.banners, moonstones: st.banners.moonstones + n, earned: st.banners.earned + n } };
 }
 
-/** Moonstones for a boss kill at `at`: the first clear per difficulty, plus the first kill per difficulty each day. */
+/** Moonstones for a boss kill at `at`: the first clear per difficulty, plus the first few kills per difficulty each day. */
 export function bossMoonstones(st: GameState, difficulty: DifficultyId, firstClear: boolean, at: number): { state: GameState; gained: number } {
   let gained = firstClear ? MOONSTONES.firstClear[difficulty] : 0;
   const day = Math.floor(at / MOONSTONES.dayMs);
   let daily = st.banners.daily.day === day ? st.banners.daily : { day, paid: [] as DifficultyId[] };
-  if (!daily.paid.includes(difficulty)) {
+  if (daily.paid.filter((d) => d === difficulty).length < MOONSTONES.dailyBossKills) {
     gained += MOONSTONES.dailyBoss[difficulty];
     daily = { day, paid: [...daily.paid, difficulty] };
   }
