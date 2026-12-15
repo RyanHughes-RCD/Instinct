@@ -410,3 +410,27 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - **Essence:** releasing a creature pays Essence when you own another of the same species: Common 10, Rare 25, Epic 60. It still pays its Seeds as well. Attunement costs 15 × the next rank in Essence, as an alternative to 150 × the next rank in Seeds.
 - **UI:** the Den has three sub-tabs: Den, Loot (with a "New" count) and Banners. The away summary lists new loot, Legendaries by name, and Moonstones earned.
 - **Dev tools:** the Tamer → Dev tools panel has a "Gear + Moonstones" button (6 items, 3 runes, 200 Dust, 2,000 Moonstones) for trying these screens in the sandbox.
+
+## UI overhaul (Tide Pool)
+
+- **Font:** Jersey 10, the font Bug Garden uses (SIL Open Font License, from Google Fonts). The woff2 files are self-hosted in `public/fonts/`, so the game works offline. Jersey 10 runs small, so the base size is 18px and the type scale was bumped to match. The battle log, habit "why" lists and save text stay monospace so columns line up.
+- **Palette:** Tide Pool, picked from four light options (Meadow Morning, Sorbet, Tide Pool, Garden Cream). The colours:
+  - Background: seafoam `#f2fbf8`.
+  - Cards: white, with a soft `#d6ece6` border and shadow.
+  - Ink: deep teal `#173640`.
+  - Accent: teal `#1f8a85`.
+  - Highlights: sunny yellow `#ffc94d`, used for New badges and the sun.
+  
+  Rarity colours were darkened so they read on white. Gear compare arrows are green and red, as DESIGN.md asks.
+- **Splash:** shown on every launch. The title sits under a light sky and the creatures hop onto a seafoam hill: your own species first (highest level first), then catchable ones up to 12. Tapping anywhere, or pressing Enter or Space, opens the game. Catching up and the "While you were away" summary wait until the splash is gone, so they don't flash behind it.
+- **Battle canvas:** redrawn for a light background. The grid is white with a teal Front row, and the bars and floating numbers use the same palette. Element tile colours are unchanged.
+- **Other:** the service worker cache was bumped to `instinct-v2` so installed copies pick up the new font and colours. The manifest and theme colour are seafoam.
+
+## Dark mode
+
+- Dark is a night version of Tide Pool, not a separate palette: the same teal accent, seafoam and sun hues on deep teal water (#0e2127 background, #15303a panels). Every colour in style.css now comes from a variable; the dark values live under `:root[data-theme='dark']`.
+- The theme is a UI preference, like sound: Tamer → Settings → Theme (Auto / Light / Dark), kept in localStorage (`instinct.theme`), not in the save, so it doesn't sync with exported saves. Auto follows the device and updates live when the device switches.
+- `src/ui/theme.ts` sets `<html data-theme>` before the app mounts and updates the browser bar colour (meta theme-color). The manifest's colours stay light: a manifest can't vary by theme.
+- The battle canvas takes its grid, bar, line and number colours from a small light/dark palette that it reads each frame. Element and status colours are the same in both themes.
+- The splash becomes night: a crescent moon in place of the sun, a few stars, darker hills.
+- Service worker cache bumped to instinct-v3.
