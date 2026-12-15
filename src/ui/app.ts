@@ -10,6 +10,7 @@ import { currentTip, tipText } from '../game/onboarding';
 import { Saver, loadGame } from '../game/persistence';
 import { Store, type ProgressSummary } from '../game/store';
 import { openSheet } from './components/sheet';
+import { showSplash } from './splash';
 import { h, toast } from './dom';
 import type { Nav, Tab } from './nav';
 import { expeditionScreen, runFight } from './screens/expedition';
@@ -263,10 +264,12 @@ export function mountApp(root: HTMLElement): void {
   store.subscribe(render);
   root.replaceChildren(main, bar);
   render();
-  advance(true);
+  // The splash first; catching up (and the away summary) after it is dismissed.
+  let started = false;
+  showSplash(store.state, () => { started = true; advance(true); });
 
   setInterval(() => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible' || !started) return;
     advance(false);
     const now = Date.now();
     for (const el of document.querySelectorAll<HTMLElement>('[data-until]')) el.textContent = fmtLeft(Number(el.dataset.until) - now);
@@ -275,7 +278,7 @@ export function mountApp(root: HTMLElement): void {
     if (document.visibilityState === 'hidden') {
       store.tick(Date.now());
       saver.flush();
-    } else {
+    } else if (started) {
       advance(true);
     }
   });

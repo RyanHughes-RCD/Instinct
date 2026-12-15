@@ -280,15 +280,15 @@ export class BattleView {
       for (let r = 0; r < 3; r++)
         for (let c = 0; c < this.cols; c++) {
           const rc = this.rectOf(side, { row: r, col: c }, { rows: 1, cols: 1 });
-          ctx.fillStyle = r === 0 ? 'rgba(143,196,106,0.10)' : 'rgba(255,255,255,0.04)';
-          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillStyle = r === 0 ? 'rgba(31,138,133,0.09)' : 'rgba(255,255,255,0.65)';
+          ctx.strokeStyle = 'rgba(23,54,64,0.10)';
           roundRect(ctx, rc.x + 2, rc.y + 2, rc.w - 4, rc.h - 4, 8);
           ctx.fill();
           ctx.stroke();
         }
     }
     const midY = g.enemyTop + g.cs * 3 + g.gap / 2;
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.strokeStyle = 'rgba(23,54,64,0.18)';
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
     ctx.moveTo(g.x0, midY);
@@ -305,7 +305,7 @@ export class BattleView {
     const hop = active && alive ? Math.abs(Math.sin(this.clock * 4)) * area * 0.06 : 0;
     const sy = y + hgt * 0.86 - area - hop;
     if (!info.img.complete || !info.img.naturalWidth) {
-      ctx.fillStyle = 'rgba(20,24,20,0.85)';
+      ctx.fillStyle = 'rgba(23,54,64,0.85)';
       ctx.font = `700 ${Math.floor(area * 0.42)}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -338,13 +338,13 @@ export class BattleView {
     roundRect(ctx, x, y, w, hgt, 10);
     ctx.fill();
     ctx.lineWidth = active ? 3 : 1.5;
-    ctx.strokeStyle = active ? '#ffffff' : info.color + '88';
+    ctx.strokeStyle = active ? '#173640' : info.color + 'aa';
     ctx.stroke();
     ctx.lineWidth = 1;
     this.drawSprite(info, x, y, w, hgt, u.alive, active);
     if (this.selected === u.id) {
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#e8c950';
+      ctx.strokeStyle = '#e0a800';
       ctx.lineWidth = 3;
       ctx.setLineDash([5, 4]);
       roundRect(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 10);
@@ -370,14 +370,14 @@ export class BattleView {
     const bh = Math.max(5, Math.floor(r.h * 0.07));
     const by = y + hgt - bh - 4;
     const bw = w - 8;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = 'rgba(23,54,64,0.18)';
     ctx.fillRect(x + 4, by, bw, bh);
     const pct = Math.max(0, u.hp / u.maxHp);
-    ctx.fillStyle = pct > 0.5 ? '#8fc46a' : pct > 0.25 ? '#e8c950' : '#e05a4f';
+    ctx.fillStyle = pct > 0.5 ? '#2fae7a' : pct > 0.25 ? '#f0b400' : '#d4513f';
     ctx.fillRect(x + 4, by, bw * pct, bh);
     // Spellpower bar (player creatures; enemies have unlimited SP)
     if (u.spMax > 0) {
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillStyle = 'rgba(23,54,64,0.18)';
       ctx.fillRect(x + 4, by + bh + 1, bw, 3);
       ctx.fillStyle = '#9b8cf0';
       ctx.fillRect(x + 4, by + bh + 1, (bw * Math.max(0, u.sp)) / u.spMax, 3);
@@ -388,7 +388,7 @@ export class BattleView {
       ctx.fillRect(x + 4, by - 3, Math.min(bw, (bw * shield.value) / u.maxHp), 2);
     }
     // Status tags
-    ctx.font = `600 ${Math.max(9, Math.floor(r.w * 0.11))}px system-ui, sans-serif`;
+    ctx.font = `${Math.max(11, Math.floor(r.w * 0.14))}px 'Jersey 10', system-ui, sans-serif`;
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
     let tx = x + 3;
@@ -446,7 +446,7 @@ export class BattleView {
         if (r.targetId === ev.actorId) continue;
         const b = this.center(r.targetId, byId);
         if (!b) continue;
-        ctx.strokeStyle = r.hpDelta > 0 ? `rgba(143,196,106,${alpha})` : `rgba(255,255,255,${alpha * 0.7})`;
+        ctx.strokeStyle = r.hpDelta > 0 ? `rgba(47,174,122,${alpha})` : `rgba(23,54,64,${alpha * 0.55})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(a.cx, a.cy);
@@ -479,12 +479,12 @@ export class BattleView {
       }
       // Bubble
       const text = ev.signalsEmitted.map((s) => s[0].toUpperCase() + s.slice(1)).join(' ');
-      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.font = "15px 'Jersey 10', system-ui, sans-serif";
       const tw = ctx.measureText(text).width + 14;
       const bx = a.cx - tw / 2;
       const by = a.y - 6 - 20;
       ctx.globalAlpha = Math.max(0.2, alpha);
-      ctx.fillStyle = '#3f7fd0';
+      ctx.fillStyle = '#2f74c9';
       roundRect(ctx, bx, by, tw, 20, 10);
       ctx.fill();
       ctx.fillStyle = '#fff';
@@ -509,12 +509,12 @@ export class BattleView {
         if (!b) continue;
         const text = r.hpDelta > 0 ? `+${r.hpDelta}` : `${r.hpDelta}`;
         ctx.globalAlpha = 1 - age;
-        ctx.font = `800 ${Math.floor(15 + 4 * (1 - age))}px system-ui, sans-serif`;
+        ctx.font = `${Math.floor(20 + 5 * (1 - age))}px 'Jersey 10', system-ui, sans-serif`;
         ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
         const y = b.cy - b.h * 0.15 - age * b.h * 0.45;
         ctx.strokeText(text, b.cx, y);
-        ctx.fillStyle = r.hpDelta > 0 ? '#9fe07a' : '#ffd0c0';
+        ctx.fillStyle = r.hpDelta > 0 ? '#1f9a63' : '#c0392b';
         ctx.fillText(text, b.cx, y);
       }
     }
@@ -524,8 +524,8 @@ export class BattleView {
 
   private drawTick(): void {
     const ctx = this.ctx;
-    ctx.font = '600 11px ui-monospace, Menlo, monospace';
-    ctx.fillStyle = 'rgba(230,234,223,0.6)';
+    ctx.font = "14px 'Jersey 10', ui-monospace, monospace";
+    ctx.fillStyle = 'rgba(23,54,64,0.5)';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillText(`tick ${Math.min(Math.floor(this.clock), this.result!.ticks)}`, this.cssW - 6, 4);

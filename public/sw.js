@@ -1,7 +1,7 @@
 // Offline support. Pages are network-first (so a new deploy shows up on the
 // next visit); everything else (hashed scripts, sprites, icons) is
 // cache-first. Bump VERSION to drop old caches.
-const VERSION = 'instinct-v1';
+const VERSION = 'instinct-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', './manifest.webmanifest'])).then(() => self.skipWaiting()));
