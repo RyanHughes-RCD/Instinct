@@ -4,13 +4,14 @@
 import { EXPEDITION, difficulty, enemyType } from '../../data/expeditions';
 import { blueprint } from '../../data/registry';
 import {
-  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, isOver, maxHpOf, spOf, planEncounter,
+  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, instanceOf, isOver, maxHpOf, spOf, planEncounter, roomAt,
   type EncounterPlan, type ExpeditionState,
 } from '../../game/expedition';
 import type { BattleResult } from '../../sim/battle';
 import { spellCapOf } from '../../sim/state';
 import { formatEvent } from '../../sim/logFormat';
 import { BattleView } from '../battleCanvas';
+import { sceneUrl } from '../art';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
 
@@ -48,12 +49,13 @@ function loadBattle(key: string, make: () => BattleResult): void {
 
 export function liveScreen(nav: Nav): HTMLElement {
   const e = nav.store.state.expedition as ExpeditionState;
-  const t = enemyType(e.type);
+  const inst = instanceOf(e);
+  const rooms = inst.rooms;
   const d = difficulty(e.difficulty);
   const over = isOver(e);
   const index = over && e.wipedOn !== undefined ? e.wipedOn : e.resolved;
-  const run = Math.floor(index / EXPEDITION.slots);
-  const runStart = run * EXPEDITION.slots;
+  const run = Math.floor(index / rooms.length);
+  const runStart = run * rooms.length;
   const affix = affixOf(e);
 
   // ---- progress dots for the current run
@@ -61,12 +63,12 @@ export function liveScreen(nav: Nav): HTMLElement {
   const dots = h(
     'ol',
     { class: 'dots', 'aria-label': `Run ${run + 1} progress` },
-    ...Array.from({ length: EXPEDITION.slots }, (_, slot) => {
+    ...rooms.map((room, slot) => {
       const i = runStart + slot;
       const r = byIndex.get(i);
       const cls = r ? (r.kind === 'rest' ? 'rest' : r.won ? 'won' : 'lost') : i === e.resolved && !over ? 'now' : '';
-      const mark = slot === EXPEDITION.bossSlot ? 'B' : slot === EXPEDITION.restSlot ? 'R' : String(slot + 1);
-      return h('li', { class: `dot ${cls}`, title: encounterLabel(i) }, mark);
+      const mark = room.kind === 'boss' ? 'B' : room.kind === 'rest' ? 'R' : String(slot + 1);
+      return h('li', { class: `dot ${cls}`, title: encounterLabel(e, i) }, mark);
     }),
   );
 
@@ -77,12 +79,12 @@ export function liveScreen(nav: Nav): HTMLElement {
   const updateClock = () => {
     if (over) {
       barFill.style.width = '100%';
-      barText.textContent = e.completed ? 'Run complete' : `Wiped · ${encounterLabel(e.wipedOn!)}`;
+      barText.textContent = e.completed ? 'Run complete' : `Wiped · ${encounterLabel(e, e.wipedOn!)}`;
       return;
     }
     const c = encounterClock(e, nav.now());
     barFill.style.width = `${Math.round((c.elapsed / c.total) * 100)}%`;
-    barText.textContent = `${encounterLabel(e.resolved)} · resolves in ${fmtClock(c.total - c.elapsed)}`;
+    barText.textContent = `${encounterLabel(e, e.resolved)} · resolves in ${fmtClock(c.total - c.elapsed)}`;
   };
   updateClock();
   const timer = setInterval(() => {
@@ -99,7 +101,7 @@ export function liveScreen(nav: Nav): HTMLElement {
       loadedKey = '';
       loaded = null;
       view.clear();
-      caption.textContent = 'The party rests at camp.';
+      caption.textContent = `The party rests: ${roomAt(e, e.resolved).name}.`;
     } else {
       loadBattle(`${e.seed}:${e.resolved}`, () => battleFor(e, plan, true));
     }
@@ -158,7 +160,7 @@ export function liveScreen(nav: Nav): HTMLElement {
     }
   };
   const again = () => {
-    const err = nav.store.startExpedition({ type: e.type, difficulty: e.difficulty, duo: e.duo, autoRepeat: e.autoRepeat }, nav.now());
+    const err = nav.store.startExpedition({ type: e.type, instance: inst.id, difficulty: e.difficulty, duo: e.duo, autoRepeat: e.autoRepeat }, nav.now());
     if (err) toast(err);
   };
   let card: HTMLElement | null = null;
@@ -167,9 +169,9 @@ export function liveScreen(nav: Nav): HTMLElement {
     card = h(
       'div',
       { class: 'panel end-card loss-card' },
-      h('strong', { class: 'loss' }, `Wiped on ${encounterLabel(e.wipedOn)}`),
+      h('strong', { class: 'loss' }, `Wiped on ${encounterLabel(e, e.wipedOn)}`),
       h('p', { class: 'small' }, describePlan(plan)),
-      plan.kind === 'boss' && h('p', { class: 'small muted' }, `Hint: ${t.bossAnswer}`),
+      plan.kind === 'boss' && h('p', { class: 'small muted' }, `Hint: ${enemyType(roomAt(e, e.wipedOn).type ?? inst.types[0]).bossAnswer}`),
       h(
         'div',
         { class: 'controls' },
@@ -203,9 +205,9 @@ export function liveScreen(nav: Nav): HTMLElement {
     { class: 'screen expedition live' },
     h(
       'header',
-      { class: 'screen-head' },
-      h('h1', {}, `${t.name} · ${d.name}`),
-      h('span', { class: 'muted small' }, `${e.duo ? 'Duo · ' : ''}${e.autoRepeat ? 'Auto-repeat · ' : ''}Run ${run + 1}`),
+      { class: 'run-banner', style: `background-image:url(${sceneUrl(inst.scene)})` },
+      h('h1', {}, inst.name),
+      h('span', { class: 'muted small' }, `${inst.kind === 'raid' ? 'Raid · ' : ''}${d.name} · ${e.duo ? 'Duo · ' : ''}${e.autoRepeat ? 'Auto-repeat · ' : ''}Run ${run + 1}`),
     ),
     affix && h('p', { class: 'hint' }, `${affix.name}: ${affix.description}`),
     dots,
@@ -228,7 +230,7 @@ export function liveScreen(nav: Nav): HTMLElement {
     h(
       'p',
       { class: 'small muted' },
-      `Seeds this expedition: ${e.seedsEarned} · encounters cleared: ${e.encountersCleared} · runs completed: ${e.runsCompleted}`,
+      `Seeds earned: ${e.seedsEarned} · rooms cleared: ${e.encountersCleared} · runs completed: ${e.runsCompleted}`,
     ),
     recent.length > 0 && h('h4', {}, 'Recent'),
     recent.length > 0 && h(
@@ -236,7 +238,7 @@ export function liveScreen(nav: Nav): HTMLElement {
       { class: 'recent' },
       ...recent.map((r) =>
         h('li', {},
-          h('span', {}, encounterLabel(r.index)),
+          h('span', {}, encounterLabel(e, r.index)),
           h('span', { class: r.kind === 'rest' ? 'muted' : r.won ? 'win' : 'loss' },
             r.kind === 'rest' ? 'Rested' : r.won ? `${r.kind === 'boss' ? 'Boss down' : 'Won'} +${r.seeds}` : 'Wiped')),
       ),

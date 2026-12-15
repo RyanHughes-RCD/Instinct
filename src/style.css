@@ -503,3 +503,29 @@ button:not(.tab):not(.wanderer):not(.why-item):not(.link):not(.seg):active { tra
 :root[data-theme='dark'] .splash-title { text-shadow: 0 0 18px rgba(60,194,178,0.25), 0 4px 0 rgba(0,0,0,0.35); }
 :root[data-theme='dark'] img, :root[data-theme='dark'] .splash-crew span { filter: none; }
 .theme-row { font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+
+/* ---------- dungeons and raids */
+.place-list { display: grid; gap: 10px; margin: 10px 0 6px; }
+.place-card { display: flex; flex-direction: column; align-items: stretch; padding: 0; overflow: hidden; text-align: left; min-height: 0; background: var(--panel); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.place-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-14), var(--shadow); }
+.place-art { display: block; aspect-ratio: 256 / 92; background: center 60% / cover no-repeat; image-rendering: pixelated; }
+.place-text { display: grid; gap: 2px; padding: 8px 12px 10px; }
+.place-text strong { font-size: 22px; font-weight: 400; }
+.place-marks { color: var(--accent); letter-spacing: 1px; }
+.place-blurb { margin: 6px 0 10px; color: var(--muted); font-size: 16px; }
+.map .boss-card + .boss-card { margin-top: 10px; }
+.room-list { margin: 4px 0 16px; padding-left: 22px; color: var(--muted); columns: 2; column-gap: 18px; }
+.room-list li.boss { color: var(--text); }
+.room-list li.rest { color: var(--accent); }
+.run-banner {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
+  min-height: 118px; margin: 4px 0 12px; padding: 12px 14px; border-radius: var(--radius); overflow: hidden;
+  background: center 60% / cover no-repeat; image-rendering: pixelated; border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.run-banner::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, rgba(10, 26, 31, 0.78)); }
+.run-banner > * { position: relative; color: #fff; }
+.run-banner h1 { font-size: 30px; line-height: 1; text-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+.run-banner .muted { color: rgba(255,255,255,0.85); }
+.gear-icon { width: 28px; height: 28px; image-rendering: pixelated; flex: none; display: inline-block; vertical-align: middle; }
+.gear-icon.big { width: 48px; height: 48px; }
+.rune-chip .gear-icon { width: 20px; height: 20px; } .with-icon .gear-icon { width: 22px; height: 22px; }

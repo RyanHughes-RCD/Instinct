@@ -2,7 +2,7 @@
 // featured picks, pity counters, single and 10-pulls, and the results sheet.
 
 import { CREATURE_BANNER, GEAR_BANNER, MOONSTONES, PULL_COST } from '../../data/banners';
-import { legendaryDef, runeDef, slotDef } from '../../data/gear';
+import { legendaryDef, runeDef } from '../../data/gear';
 import { blueprint } from '../../data/registry';
 import { featured, pityLeft, pull, weekOf, type BannerId, type PullResult } from '../../game/banners';
 import { EXPEDITION } from '../../data/expeditions';
@@ -11,7 +11,7 @@ import { openSheet } from '../components/sheet';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
 import { fmtLeft } from './den';
-import { openItemSheet, rarityTag } from './loot';
+import { gearIcon, openItemSheet, rarityTag } from './loot';
 
 function resultRow(nav: Nav, r: PullResult, close: () => void): HTMLElement {
   if (r.kind === 'creature') {
@@ -22,11 +22,11 @@ function resultRow(nav: Nav, r: PullResult, close: () => void): HTMLElement {
       h('span', { class: 'muted small' }, r.sold ? 'nest full: sold' : 'egg'));
   }
   if (r.kind === 'rune') {
-    return h('li', { class: 'pull' }, h('span', { class: 'slot-icon' }, '◆'), h('span', {}, h('strong', {}, `${runeDef(r.rune.rune).name} rune`)));
+    return h('li', { class: 'pull' }, gearIcon('rune'), h('span', {}, h('strong', {}, `${runeDef(r.rune.rune).name} rune`)));
   }
   const it = r.item;
   return h('li', { class: `pull r-${it.rarity}` },
-    h('span', { class: 'slot-icon' }, slotDef(it.slot).icon),
+    gearIcon(it.legendary ?? it.slot),
     h('span', {}, h('strong', {}, it.name), ' ', rarityTag(it), r.featured ? ' ★ featured' : ''),
     h('button', { class: 'small-btn', onclick: () => { close(); openItemSheet(nav, it.id); } }, 'Compare'));
 }
@@ -75,7 +75,7 @@ export function bannersPanel(nav: Nav): HTMLElement {
     h('div', { class: 'panel banner-card' },
       h('div', { class: 'station-head' }, h('strong', {}, 'Gear banner'), h('span', { class: 'muted small' }, `Legendary within ${pityLeft(st, 'gear')}`)),
       h('div', { class: 'featured' },
-        h('span', { class: 'slot-icon big' }, slotDef(leg.slot).icon),
+        gearIcon(leg.id, true),
         h('div', {}, h('div', { class: 'small muted' }, 'Featured Legendary'), h('strong', {}, leg.name), h('div', { class: 'small' }, leg.text))),
       h('p', { class: 'small muted' },
         `Uncommon ${GEAR_BANNER.rates.uncommon}% (some are runes) · Rare ${GEAR_BANNER.rates.rare}% · Legendary ${GEAR_BANNER.rates.legendary}% (half are ${leg.name}). ` +

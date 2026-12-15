@@ -13,7 +13,7 @@ import {
 import { displayName } from '../../game/progression';
 import type { OwnedCreature } from '../../game/roster';
 import type { GameState } from '../../game/store';
-import { tokenStyle } from '../art';
+import { gearIconUrl, tokenStyle } from '../art';
 import { openSheet } from '../components/sheet';
 import { h, nodes, toast } from '../dom';
 import type { Nav } from '../nav';
@@ -29,9 +29,16 @@ function itemLines(item: GearItem): HTMLElement {
     ...item.lines.map((l, i) => h('span', { class: i === 0 ? 'main-line' : '' }, formatStat(l.stat, lineValue(l, item.level, i === 0)))));
 }
 
+/** A gear icon: the Legendary's own art, else its slot's; `'rune'` for runes. */
+export function gearIcon(key: string, big = false): HTMLElement {
+  return h('img', { class: `gear-icon${big ? ' big' : ''}`, src: gearIconUrl(key), alt: '', 'aria-hidden': 'true' });
+}
+
+const itemIconKey = (item: Pick<GearItem, 'slot' | 'legendary'>): string => item.legendary ?? item.slot;
+
 function itemRow(item: GearItem, onclick: () => void, fresh: boolean): HTMLElement {
   return h('li', {}, h('button', { class: `item-row r-${item.rarity}`, onclick, 'aria-label': `${item.name}, ${item.rarity} ${item.slot}, level ${item.level}` },
-    h('span', { class: 'slot-icon', 'aria-hidden': 'true' }, slotDef(item.slot).icon),
+    gearIcon(itemIconKey(item)),
     h('span', { class: 'item-main' },
       h('strong', {}, item.name, fresh && h('span', { class: 'badge new' }, 'New')),
       itemLines(item)),
@@ -86,7 +93,7 @@ export function openItemSheet(nav: Nav, itemId: string, wornBy?: string): void {
     const best = rows[0]?.uid;
     body.replaceChildren(...nodes(
       h('div', { class: 'item-head' },
-        h('span', { class: 'slot-icon big', 'aria-hidden': 'true' }, slotDef(item.slot).icon),
+        gearIcon(itemIconKey(item), true),
         h('div', {},
           h('strong', {}, item.name), h('div', { class: 'small' }, rarityTag(item), ` ${slotDef(item.slot).name} · item level ${item.level}`))),
       itemLines(item),
@@ -136,7 +143,7 @@ export function openRuneSheet(nav: Nav, runeId: string): void {
     const def = runeDef(rune.rune);
     const holders = [...st.roster].filter((c) => socketsOf(c) > 0).sort((a, b) => Number(inParty(st, b.uid)) - Number(inParty(st, a.uid)));
     body.replaceChildren(...nodes(
-      h('div', { class: 'habit-card' }, h('strong', {}, `◆ ${def.name} rune`), h('div', { class: 'small' }, def.text)),
+      h('div', { class: 'habit-card' }, h('strong', { class: 'with-icon' }, gearIcon('rune'), ` ${def.name} rune`), h('div', { class: 'small' }, def.text)),
       h('h4', {}, 'Socket into an ability'),
       !holders.length && h('p', { class: 'hint' }, 'Sockets come from Rare and Legendary items. Equip one first.'),
       h('ul', { class: 'compare' }, ...holders.map((c) => {
@@ -169,7 +176,7 @@ export function openRuneSheet(nav: Nav, runeId: string): void {
 }
 
 function runeChip(r: RuneItem, onclick: () => void, fresh: boolean): HTMLElement {
-  return h('button', { class: 'chip rune-chip', onclick }, `◆ ${runeDef(r.rune).name}`, fresh && h('span', { class: 'badge new' }, 'New'));
+  return h('button', { class: 'chip rune-chip', onclick }, gearIcon('rune'), ` ${runeDef(r.rune).name}`, fresh && h('span', { class: 'badge new' }, 'New'));
 }
 
 /** The Loot sub-tab of the Den. Opening it clears the New marks (the rows still show them this time). */
@@ -206,7 +213,7 @@ export function gearSection(nav: Nav, c: OwnedCreature, rerender: () => void, cl
           else if (spare) { closeCard(); denView.tab = 'loot'; nav.go('den'); }
           else toast(`No ${s.name.toLowerCase()} in the inventory`);
         },
-      }, h('span', { 'aria-hidden': 'true' }, s.icon), h('span', { class: 'small' }, it ? `${it.name} · ${it.level}` : `${s.name}${spare ? ` (${spare})` : ''}`));
+      }, gearIcon(it ? itemIconKey(it) : s.id), h('span', { class: 'small' }, it ? `${it.name} · ${it.level}` : `${s.name}${spare ? ` (${spare})` : ''}`));
     })),
     sockets > 0 && h('div', { class: 'small' }, `Runes ${(c.runes ?? []).length}/${sockets}: `,
       ...(c.runes ?? []).map((r) => h('button', {

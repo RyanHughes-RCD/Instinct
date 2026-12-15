@@ -130,8 +130,8 @@ function practiceScreen(nav: Nav): HTMLElement {
   return h(
     'section',
     { class: 'screen expedition' },
-    h('header', { class: 'screen-head' }, h('h1', {}, 'Expedition'), h('span', { class: 'muted small' }, 'Practice fights')),
-    h('div', { class: 'panel cta' }, h('span', {}, 'No expedition running.'), h('button', { class: 'primary', onclick: () => nav.go('map') }, 'Choose one on the Map')),
+    h('header', { class: 'screen-head' }, h('h1', {}, 'Run'), h('span', { class: 'muted small' }, 'Practice fights')),
+    h('div', { class: 'panel cta' }, h('span', {}, 'No dungeon or raid in progress.'), h('button', { class: 'primary', onclick: () => nav.go('map') }, 'Pick one on the Map')),
     h('h4', {}, 'Practice fights'),
     chips,
     h('p', { class: 'hint' }, fight.hint),

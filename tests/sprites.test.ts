@@ -4,6 +4,8 @@ import { decodePng, encodePng, hueShift } from '../scripts/png';
 import { BOSSES } from '../src/data/bosses';
 import { ENEMIES } from '../src/data/enemies';
 import { SPECIES } from '../src/data/species';
+import { GEAR_SLOTS, LEGENDARIES } from '../src/data/gear';
+import { INSTANCES } from '../src/data/dungeons';
 
 const ids = [...SPECIES, ...ENEMIES, ...BOSSES].map((s) => s.id);
 
@@ -22,6 +24,18 @@ describe('sprites', () => {
       expect([w, h], id).toEqual([32, 32]);
       expect(rgba[3], `${id} corner`).toBe(0);
       expect(rgba.filter((v, i) => i % 4 === 3 && v > 0).length, id).toBeGreaterThan(40);
+    }
+  });
+
+  it('every gear slot, Legendary and runes have an icon, and every dungeon and raid a scene', () => {
+    for (const key of [...GEAR_SLOTS.map((g) => g.id), ...LEGENDARIES.map((l) => l.id), 'rune']) {
+      expect(existsSync(`public/gear/${key}.png`), `gear/${key}.png (run npm run sprites)`).toBe(true);
+      expect(decodePng(readFileSync(`art/gear/${key}.png`)).w, key).toBe(32);
+    }
+    for (const x of INSTANCES) {
+      expect(existsSync(`public/scenes/${x.scene}.png`), `scenes/${x.scene}.png`).toBe(true);
+      const { w, h } = decodePng(readFileSync(`art/scenes/${x.scene}.png`));
+      expect([w, h], x.scene).toEqual([256, 128]);
     }
   });
 
