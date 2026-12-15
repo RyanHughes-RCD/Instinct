@@ -8,6 +8,7 @@ import {
   type AffixDef, type DifficultyId, type EncounterEntry, type EnemyTypeId,
 } from '../data/expeditions';
 import { blueprint } from '../data/registry';
+import { dungeonOf, instanceDef, roomType, type InstanceDef, type Room } from '../data/dungeons';
 import type { BattleRules, Cell, CreatureInstance } from '../data/types';
 import { runBattle, type BattleResult } from '../sim/battle';
 import { isCellFree } from '../sim/grid';
@@ -39,9 +40,15 @@ export type EncounterResult = {
   egg?: EggRoll;
   /** Gear and runes found after a win (M9). */
   loot?: LootDrop;
+  /** The boss a boss room held (raids have two). */
+  bossId?: string;
 };
 
-export type ExpeditionParams = { type: EnemyTypeId; difficulty: DifficultyId; duo: boolean; autoRepeat: boolean };
+export type ExpeditionParams = {
+  type: EnemyTypeId; difficulty: DifficultyId; duo: boolean; autoRepeat: boolean;
+  /** Dungeon or raid id (data/dungeons.ts). Missing on older saves: the type's dungeon. */
+  instance?: string;
+};
 
 export type ExpeditionState = ExpeditionParams & {
   bossId: string;
@@ -80,6 +87,38 @@ export type EncounterPlan = {
 };
 
 const RESULTS_KEPT = 60;
+
+/** The dungeon or raid a run goes through. */
+export function instanceOf(e: Pick<ExpeditionParams, 'type' | 'instance'>): InstanceDef {
+  return e.instance ? instanceDef(e.instance) : dungeonOf(e.type)!;
+}
+
+/** Rooms in one pass of the run. */
+export function roomsOf(e: Pick<ExpeditionParams, 'type' | 'instance'>): Room[] {
+  return instanceOf(e).rooms;
+}
+
+/** The boss in a boss room. */
+export function roomBoss(inst: InstanceDef, room: Room): string {
+  return enemyType(roomType(inst, room)).bossId;
+}
+
+/** Bosses of a run, in order. */
+export function bossesOf(inst: InstanceDef): string[] {
+  return inst.rooms.filter((r) => r.kind === 'boss').map((r) => roomBoss(inst, r));
+}
+
+/**
+ * Why a raid can't be run at a difficulty yet, or null. Each wing's boss must
+ * first be cleared in its own dungeon at that difficulty.
+ */
+export function raidLock(inst: InstanceDef, diff: DifficultyId, bossClears: Record<string, string[]>): string | null {
+  if (inst.kind !== 'raid') return null;
+  if (inst.difficulties && !inst.difficulties.includes(diff)) return `Raids start at ${difficulty(inst.difficulties[0]).name}`;
+  const missing = inst.types.filter((t) => !(bossClears[enemyType(t).bossId] ?? []).includes(diff));
+  if (!missing.length) return null;
+  return `Clear ${missing.map((t) => dungeonOf(t)!.name).join(' and ')} on ${difficulty(diff).name} first`;
+}
 export const MAX_OFFLINE_ENCOUNTERS = Math.floor(EXPEDITION.offlineCapMs / EXPEDITION.encounterMs);
 
 export function partyCap(p: Pick<ExpeditionParams, 'difficulty' | 'duo'>): number {
@@ -106,7 +145,11 @@ export function startExpedition(
   params: ExpeditionParams, party: CreatureInstance[], seed: number, now: number, tutorial = false,
 ): ExpeditionState | string {
   const t = enemyType(params.type);
-  if (!t.mvp) return `${t.name} expeditions aren't available yet`;
+  if (!params.instance && !dungeonOf(params.type)) return `${t.name} expeditions aren't available yet`;
+  const inst = instanceOf(params);
+  if (!inst.types.includes(params.type)) return 'That enemy type isn’t in this dungeon';
+  if (!inst.types.every((x) => enemyType(x).mvp)) return `${inst.name} isn't open yet`;
+  if (inst.difficulties && !inst.difficulties.includes(params.difficulty)) return `${inst.name} can't be run at ${difficulty(params.difficulty).name}`;
   if (!party.length) return 'Place at least one creature in your party';
   const cap = partyCap(params);
   if (party.length > cap) return `This expedition allows ${cap} creature${cap > 1 ? 's' : ''}; your party has ${party.length}`;
@@ -115,7 +158,8 @@ export function startExpedition(
   const snap = party.map((p) => ({ ...p, hp: undefined, habits: p.habits.map((h) => ({ ...h })), cell: { ...p.cell } }));
   return {
     ...params,
-    bossId: t.bossId,
+    instance: inst.id,
+    bossId: bossesOf(inst).at(-1) ?? t.bossId,
     seed: seed >>> 0,
     startedAt: now,
     partySnapshot: snap,
@@ -201,9 +245,12 @@ function placeAll(r: RngState, species: { speciesId: string; place: 'front' | 'b
 
 /** What encounter `index` (global, across repeats) is. Deterministic from the run seed. */
 export function planEncounter(e: ExpeditionState, index: number): EncounterPlan {
-  const run = Math.floor(index / EXPEDITION.slots);
-  const slot = index % EXPEDITION.slots;
-  const kind: EncounterKind = slot === EXPEDITION.restSlot ? 'rest' : slot === EXPEDITION.bossSlot ? 'boss' : 'fight';
+  const inst = instanceOf(e);
+  const rooms = inst.rooms;
+  const run = Math.floor(index / rooms.length);
+  const slot = index % rooms.length;
+  const room = rooms[slot];
+  const kind: EncounterKind = room.kind;
   const seed = hash(e.seed, index);
   const affix = affixOf(e);
   const rules: BattleRules = { ...difficulty(e.difficulty).rules, ...affix?.rules };
@@ -212,7 +259,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   if (scripted) return { index, run, slot, kind, seed, enemies: scripted, rules };
 
   const r: RngState = { rng: hash(e.seed ^ 0x5eed5eed, index) | 0 };
-  const t = enemyType(e.type);
+  const t = enemyType(roomType(inst, room));
   const d = difficulty(e.difficulty);
   const scale = (lvl: number) => Math.max(1, e.duo ? Math.floor(lvl * DUO.levelMult) : lvl);
   const enemies: CreatureInstance[] = [];
@@ -236,8 +283,10 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
     level = scale(d.levels[1]); // adds come at the top of the band
     count = Math.max(0, d.bossAdds + (e.duo ? DUO.bossAddsDelta : 0));
   } else {
-    const fightNo = slot < EXPEDITION.restSlot ? slot : slot - 1; // 0..6
-    level = scale(d.levels[0] + Math.floor(((d.levels[1] - d.levels[0]) * fightNo) / 7));
+    // Levels climb from the bottom of the band to near the top across the run's fights.
+    const fightNo = rooms.slice(0, slot).filter((x) => x.kind === 'fight').length;
+    const fights = rooms.filter((x) => x.kind === 'fight').length;
+    level = scale(d.levels[0] + Math.floor(((d.levels[1] - d.levels[0]) * fightNo) / fights));
     count = Math.max(1, rangeInt(r, d.enemies[0], d.enemies[1]) + (e.duo ? DUO.enemyDelta : 0));
   }
   const heavyMax = t.heavyMax === undefined ? Infinity : kind === 'boss' ? 0 : t.heavyMax;
@@ -280,9 +329,8 @@ export function expeditionReplay(e: ExpeditionState, which: 'wipe' | 'current'):
   if (index === undefined || !hp) return null;
   const plan = planEncounter(e, index);
   if (plan.kind === 'rest') return null;
-  const t = enemyType(e.type);
   return {
-    title: `${t.name} · ${difficulty(e.difficulty).name} · ${encounterLabel(index)}`,
+    title: `${instanceOf(e).name} · ${difficulty(e.difficulty).name} · ${encounterLabel(e, index)}`,
     party: currentParty({ ...e, hp, sp }),
     enemies: plan.enemies,
     seed: plan.seed,
@@ -290,10 +338,17 @@ export function expeditionReplay(e: ExpeditionState, which: 'wipe' | 'current'):
   };
 }
 
-/** Run and slot labels for an encounter index, e.g. "Run 2 · encounter 6/9". */
-export function encounterLabel(index: number): string {
-  const run = Math.floor(index / EXPEDITION.slots) + 1;
-  return `Run ${run} · encounter ${(index % EXPEDITION.slots) + 1}/${EXPEDITION.slots}`;
+/** The room an encounter index is in. */
+export function roomAt(e: Pick<ExpeditionParams, 'type' | 'instance'>, index: number): Room {
+  const rooms = roomsOf(e);
+  return rooms[index % rooms.length];
+}
+
+/** Run and room labels for an encounter index, e.g. "Run 2 · Ram Run (6/9)". */
+export function encounterLabel(e: Pick<ExpeditionParams, 'type' | 'instance'>, index: number): string {
+  const rooms = roomsOf(e);
+  const run = Math.floor(index / rooms.length) + 1;
+  return `Run ${run} · ${rooms[index % rooms.length].name} (${(index % rooms.length) + 1}/${rooms.length})`;
 }
 
 function xpFor(plan: EncounterPlan): number {
@@ -337,11 +392,15 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
     const seeds = won ? seedsFor(plan) : 0;
     const party = currentParty(e).map((p) => p.uid);
     result = { index: plan.index, run: plan.run, slot: plan.slot, kind: plan.kind, won, ticks: r.ticks, seeds, xp: won ? xpFor(plan) : 0, party };
+    const inst = instanceOf(e);
+    const room = inst.rooms[plan.slot];
+    if (plan.kind === 'boss') result.bossId = roomBoss(inst, room);
     if (won) {
       const level = Math.max(...plan.enemies.map((x) => x.level));
-      const egg = rollEncounterEgg({ rng: hash(e.seed ^ 0x0e66e66e, plan.index) }, e.type, level, plan.kind === 'boss');
+      const egg = rollEncounterEgg({ rng: hash(e.seed ^ 0x0e66e66e, plan.index) }, roomType(inst, room), level, plan.kind === 'boss');
       if (egg) result.egg = egg;
-      const high = e.difficulty === 'heroic' || e.difficulty === 'mythic';
+      // Raid bosses always roll on the better boss table.
+      const high = e.difficulty === 'heroic' || e.difficulty === 'mythic' || inst.kind === 'raid';
       const loot = rollEncounterLoot({ rng: hash(e.seed ^ 0x6ea7d20b, plan.index) }, level, plan.kind === 'boss', high);
       if (loot) result.loot = loot;
     }
@@ -355,7 +414,7 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
     }
   }
   next.resolved += 1;
-  if (result.won && plan.slot === EXPEDITION.bossSlot) {
+  if (result.won && plan.slot === roomsOf(e).length - 1) {
     next.runsCompleted += 1;
     if (next.autoRepeat) {
       next.hp = fullHp(next.partySnapshot);

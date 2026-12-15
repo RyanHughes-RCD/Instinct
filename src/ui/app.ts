@@ -26,7 +26,7 @@ import { actionLabel } from '../game/habitRules';
 import { stageName } from '../game/unlocks';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'expedition', label: 'Expedition', icon: '⚔' },
+  { id: 'expedition', label: 'Run', icon: '⚔' },
   { id: 'party', label: 'Party', icon: '▦' },
   { id: 'den', label: 'Den', icon: '⌂' },
   { id: 'map', label: 'Map', icon: '⛰' },
@@ -66,7 +66,7 @@ export function showSummary(nav: Nav, s: ProgressSummary): void {
       s.runsCompleted > 0 && h('li', {}, h('strong', {}, String(s.runsCompleted)), ` run${s.runsCompleted > 1 ? 's' : ''} completed`),
       s.seeds > 0 && h('li', {}, h('strong', { class: 'win' }, `+${s.seeds}`), ' Seeds'),
       ...s.newClears.map((c) => h('li', { class: 'win' }, `First ${c} boss clear!`)),
-      s.wiped && e?.wipedOn !== undefined && h('li', { class: 'loss' }, `Wiped on ${encounterLabel(e.wipedOn)}`),
+      s.wiped && e?.wipedOn !== undefined && h('li', { class: 'loss' }, `Wiped on ${encounterLabel(e, e.wipedOn)}`),
       s.completed && h('li', { class: 'win' }, 'Run complete'),
       s.ranksGained > 0 && h('li', { class: 'win' }, `Tamer rank ${s.rank}!`),
       s.partySizeAfter > s.partySizeBefore && h('li', { class: 'win' }, `Party size ${s.partySizeAfter} unlocked`),
@@ -92,7 +92,7 @@ export function showSummary(nav: Nav, s: ProgressSummary): void {
           else nav.go('expedition');
         },
       }, 'View replay'),
-      h('button', { class: s.wiped ? '' : 'primary', onclick: () => { close(); nav.go('expedition'); } }, s.wiped ? 'Expedition' : 'Watch'),
+      h('button', { class: s.wiped ? '' : 'primary', onclick: () => { close(); nav.go('expedition'); } }, s.wiped ? 'See run' : 'Watch'),
     ),
   );
   const close = openSheet(`While you were away · ${fmtAway(s.awayMs)}`, body);

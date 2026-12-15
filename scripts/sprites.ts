@@ -1,7 +1,7 @@
 // Builds public/sprites/ and public/icons/ from the PixelLab originals in
 // art/sprites/<id>.png (32×32 RGBA). Species also get <id>_shiny.png, a
 // hue-rotated copy. Run after adding or replacing any art: npm run sprites
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { BOSSES } from '../src/data/bosses';
 import { ENEMIES } from '../src/data/enemies';
 import { SPECIES } from '../src/data/species';
@@ -25,8 +25,19 @@ for (const { id } of [...SPECIES, ...ENEMIES, ...BOSSES]) {
   }
 }
 
-// App icons: the Emberwyrm on the app's dark moss background.
-const BG: [number, number, number] = [0x1b, 0x21, 0x1c];
+// Gear icons (32×32) and dungeon/raid scenes (256×128), copied as drawn.
+for (const [dir, w, hgt] of [['gear', 32, 32], ['scenes', 256, 128]] as const) {
+  mkdirSync(`public/${dir}`, { recursive: true });
+  for (const f of readdirSync(`art/${dir}`).filter((x) => x.endsWith('.png'))) {
+    const png = decodePng(readFileSync(`art/${dir}/${f}`));
+    if (png.w !== w || png.h !== hgt) throw new Error(`art/${dir}/${f} is ${png.w}×${png.h}, expected ${w}×${hgt}`);
+    copyFileSync(`art/${dir}/${f}`, `public/${dir}/${f}`);
+    count++;
+  }
+}
+
+// App icons: the Emberwyrm on Tide Pool teal.
+const BG: [number, number, number] = [0x1f, 0x8a, 0x85];
 const icon = new Uint8ClampedArray(decodePng(readFileSync('art/sprites/emberwyrm.png')).rgba);
 for (const [name, size, k] of [['icon-192', 192, 5], ['icon-512', 512, 13], ['maskable-512', 512, 10], ['apple-touch-icon', 180, 5]] as const)
   writeFileSync(`public/icons/${name}.png`, encodePng(size, size, iconPixels(icon, N, k, size, BG)));

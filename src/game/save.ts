@@ -2,6 +2,7 @@
 // Pure conversion between the in-memory GameState and the versioned save
 // JSON. Storage and timing live in persistence.ts.
 
+import { INSTANCES } from '../data/dungeons';
 import { DIFFICULTIES, ENEMY_TYPES } from '../data/expeditions';
 import { TIPS } from '../data/onboarding';
 import { BOND_XP, MAX_BOND, TAMER_XP } from '../data/progression';
@@ -211,6 +212,7 @@ function validateExpedition(e: unknown): string | null {
   if (!isObj(e)) return 'expedition is not an object';
   if (!ENEMY_TYPES.some((t) => t.id === e.type)) return `unknown expedition type ${String(e.type)}`;
   if (!DIFFICULTIES.some((d) => d.id === e.difficulty)) return `unknown difficulty ${String(e.difficulty)}`;
+  if (e.instance !== undefined && !INSTANCES.some((i) => i.id === e.instance)) return `unknown dungeon ${String(e.instance)}`;
   for (const k of ['seed', 'startedAt', 'encountersCleared', 'resolved', 'seedsEarned', 'runsCompleted'] as const) {
     if (!isNum(e[k])) return `expedition.${k} is not a number`;
   }

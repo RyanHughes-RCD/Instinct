@@ -23,6 +23,16 @@ export function spriteUrl(speciesId: string, shiny = false): string {
   return `${import.meta.env.BASE_URL}sprites/${speciesId}${shiny && HAS_SHINY.has(speciesId) ? '_shiny' : ''}.png`;
 }
 
+/** A dungeon or raid scene (public/scenes/). */
+export function sceneUrl(scene: string): string {
+  return `${import.meta.env.BASE_URL}scenes/${scene}.png`;
+}
+
+/** A gear icon (public/gear/): a Legendary's own, else its slot's; 'rune' for runes. */
+export function gearIconUrl(key: string): string {
+  return `${import.meta.env.BASE_URL}gear/${key}.png`;
+}
+
 export function spriteColor(speciesId: string): string {
   return ELEMENT_COLORS[blueprint(speciesId).element];
 }

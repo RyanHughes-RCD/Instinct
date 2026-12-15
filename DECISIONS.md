@@ -434,3 +434,13 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - The battle canvas takes its grid, bar, line and number colours from a small light/dark palette that it reads each frame. Element and status colours are the same in both themes.
 - The splash becomes night: a crescent moon in place of the sun, a few stars, darker hills.
 - Service worker cache bumped to instinct-v3.
+
+## Dungeons and raids
+
+- The user asked for runs to be fantasy dungeons and raids instead of a stack of mob fights. Each MVP enemy type became a named dungeon with named rooms (src/data/dungeons.ts). Dungeons keep the old 9-room shape (rest 4th, boss 9th), so balance, economy and tutorial tuning are unchanged.
+- Raids are new: two wings from two dungeons, each ending in its boss, 10 rooms in all with two rests. I picked Swarm+Undead (The Sunken Ossuary) and Brutes+Arcanists (Skyforge Bastion) so each pair asks for different answers (AoE + Cleanse; tank swap + Interrupt).
+- Raid gate: both wing bosses cleared in their own dungeons at that difficulty; no Novice raids. A raid clear isn't recorded separately; its two boss kills count as ordinary clears of those bosses (✓ on a raid card means both bosses are cleared at that difficulty).
+- Raid bosses use the same per-difficulty HP and power as in their dungeon. Fighting two in one run on one SP pool is the extra challenge, rewarded by the better boss loot table. Raids aren't in the balance sweep yet; they may want tuning after play.
+- Saves: `instance` is an optional field on the run; runs from older saves fall back to their type's dungeon. There's no save version bump.
+- The Expedition tab is now "Run". Code and the save keep the `expedition` names.
+- Art: six 256×128 PixelLab scenes (four dungeons, two raids) and 13 32×32 gear icons (three slots, rune, nine Legendaries) replace emoji glyphs. `npm run sprites` copies them to public/. The app icon background moved from the old moss to Tide Pool teal.

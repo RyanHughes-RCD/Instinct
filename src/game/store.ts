@@ -9,7 +9,7 @@ import type { Cell, Habit } from '../data/types';
 import { hash } from '../sim/rng';
 import { advance, type ProgressSummary } from './advance';
 import { initialDen, refreshUnlocks, type DenState } from './den';
-import { partyCap, startExpedition, type ExpeditionParams, type ExpeditionState } from './expedition';
+import { instanceOf, partyCap, raidLock, startExpedition, type ExpeditionParams, type ExpeditionState } from './expedition';
 import { newGameWith, type Onboarding } from './onboarding';
 import { initialLoot, type LootState } from './loot';
 import { initialBanners, type BannerState } from './banners';
@@ -239,12 +239,14 @@ export class Store {
     if (lock) return lock;
     // Bring everything up to date first, so the run starts from a settled state.
     const st = advance(st0, now).state;
+    const raid = raidLock(instanceOf(params), params.difficulty, st.bossClears);
+    if (raid) return raid;
     const cap = Math.min(partyCap(params), st.unlocks.partySize);
     if (st.party.length > cap) return `This expedition allows ${cap} creature${cap > 1 ? 's' : ''}; your party has ${st.party.length}`;
     const party = toInstances(st.party, st.roster, st.unlocks);
     // The run seed comes from the clock and the save, so it is stored, not re-rolled.
     const seed = hash(Math.floor(now / 1000) >>> 0, hash(st.createdAt >>> 0, st.tamer.seeds));
-    const tutorial = !st.onboarding.tutorialDone && params.difficulty === 'novice' && !params.duo;
+    const tutorial = !st.onboarding.tutorialDone && params.difficulty === 'novice' && !params.duo && instanceOf(params).kind === 'dungeon';
     const e = startExpedition(params, party, seed, now, tutorial);
     if (typeof e === 'string') return e;
     this.set({ ...st, expedition: e, lastSeenAt: now });

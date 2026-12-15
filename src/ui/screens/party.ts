@@ -142,7 +142,7 @@ export function partyScreen(nav: Nav): HTMLElement {
       ? h(
         'div',
         { class: 'panel cta' },
-        h('span', { class: 'small' }, 'An expedition is running with a snapshot of this party. Changes here apply to the next run.'),
+        h('span', { class: 'small' }, 'A run is in progress with a snapshot of this party. Changes here apply to the next run.'),
         h('button', { onclick: () => nav.go('map') }, 'Map'),
       )
       : h('div', { class: 'controls' }, h('button', { class: 'primary', onclick: () => nav.fight() }, 'Practice fight'), h('button', { onclick: () => nav.go('map') }, 'Expeditions')),

@@ -4,7 +4,7 @@
 // big step or many small ones gives the same result on any device.
 
 import { TUTORIAL_GATE } from '../data/onboarding';
-import { EXPEDITION, difficulty, type DifficultyId } from '../data/expeditions';
+import { ENEMY_TYPES, EXPEDITION, difficulty, type DifficultyId } from '../data/expeditions';
 import { WILD_BIOMES } from '../data/wild';
 import { hash } from '../sim/rng';
 import { BOND_XP_PER_WIN, TAMER_XP } from '../data/progression';
@@ -103,14 +103,17 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
   }
   if (r.kind === 'boss') {
     const d = e.difficulty as DifficultyId;
-    const have = next.bossClears[e.bossId] ?? [];
+    // Raids have a boss per wing; each counts as a clear in its own dungeon.
+    const bossId = r.bossId ?? e.bossId;
+    const type = ENEMY_TYPES.find((x) => x.bossId === bossId)?.id ?? e.type;
+    const have = next.bossClears[bossId] ?? [];
     let xp = TAMER_XP.bossKill[d];
     if (!have.includes(d)) {
       xp += TAMER_XP.firstClear[d];
-      next = { ...next, bossClears: { ...next.bossClears, [e.bossId]: [...have, d] } };
+      next = { ...next, bossClears: { ...next.bossClears, [bossId]: [...have, d] } };
       sum.newClears.push(DIFF_NAMES[d]);
       // A first clear always brings an egg from the biome.
-      const egg = rollWild({ rng: hash(e.seed ^ 0xf1257c1e, r.index) }, WILD_BIOMES[e.type], difficulty(d).levels[1], e.type);
+      const egg = rollWild({ rng: hash(e.seed ^ 0xf1257c1e, r.index) }, WILD_BIOMES[type], difficulty(d).levels[1], type);
       if (egg) {
         const a = addEggs(next, [egg], at);
         next = a.state;
@@ -123,7 +126,7 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
     sum.ranksGained += t.ranksGained;
     // Each rank gained brings an egg from the biome.
     for (let i = 0; i < t.ranksGained; i++) {
-      const egg = rollWild({ rng: hash(e.seed ^ 0x7a2c0de5, r.index * 8 + i) }, WILD_BIOMES[e.type], difficulty(d).levels[1], e.type);
+      const egg = rollWild({ rng: hash(e.seed ^ 0x7a2c0de5, r.index * 8 + i) }, WILD_BIOMES[type], difficulty(d).levels[1], type);
       if (egg) {
         const a = addEggs(next, [egg], at);
         next = a.state;

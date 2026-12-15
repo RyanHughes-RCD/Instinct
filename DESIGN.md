@@ -548,6 +548,29 @@ The player can always bring fewer creatures than the cap, and **Duo** versions o
 - While the app is open, the current fight plays live at 1×, 2× or 4×.
 - **Endless Spire** (unlocks at tamer rank 6): an endless climb with mixed enemy types and a personal-best floor record.
 
+### Dungeons and raids
+
+Runs go somewhere. Each MVP enemy type has a **dungeon**, its lair, walked room by room to its boss. **Raids** chain two dungeons' wings and both their bosses into one longer run. Content lives in `src/data/dungeons.ts`.
+
+| Dungeon | Enemy type | Rooms (fights, rest ☾, boss ★) |
+| --- | --- | --- |
+| Ironhide Warcamp | Brutes | Palisade Gate, Boar Pens, Raider Tents, ☾ Watchfire, Ram Run, Training Pit, Smithy, War Drums, ★ Behemoth's Hall |
+| Hive Hollows | Swarm | Burrow Mouth, Waxworks, Drone Galleries, ☾ Honey Spring, Stinger Nest, Grub Nursery, Royal Jelly Vats, Comb Bridge, ★ Brood Chamber |
+| Starfall Observatory | Arcanists | Moonlit Steps, Ward Hall, Orrery, ☾ Quiet Library, Star Chart Vault, Crystal Gallery, Lens Room, Upper Dome, ★ Oracle's Eye |
+| Ossuary Crypts | Undead | Crypt Door, Rat Warrens, Bone Gallery, ☾ Chapel Alcove, Hound Kennels, Wisp Lanterns, Charnel Pit, Skull Stair, ★ Archskull's Throne |
+
+Dungeons keep the 9-room shape above, so their tuning is unchanged.
+
+| Raid | Wings | Shape |
+| --- | --- | --- |
+| The Sunken Ossuary | Swarm → Undead | 3 fights, ★ Broodmother, ☾, 3 fights, ☾, ★ Archskull (10 rooms) |
+| Skyforge Bastion | Brutes → Arcanists | 3 fights, ★ Ironhide Behemoth, ☾, 3 fights, ☾, ★ Starwyrm Oracle (10 rooms) |
+
+- Raids run at Veteran, Heroic and Mythic. A raid opens at a difficulty once both wings' bosses have been cleared in their own dungeons at that difficulty.
+- Enemy levels climb across all of a run's fights, so the second wing is tougher than the first. Spellpower carries across both bosses, which is the raid's real test.
+- Each raid boss counts as a kill of that boss: first clears, Tamer XP, eggs from its biome and the daily Moonstone kills all apply. Raid bosses always roll on the better (Heroic) boss loot table.
+- Every dungeon and raid has scene art, shown on its Map card and as the banner on the Run tab.
+
 ### Bosses: one mechanic check each
 
 Every boss tests one raid skill, and the fix is always a habit the player can write.
@@ -713,7 +736,7 @@ The app has a bottom tab bar with 5 tabs. Every screen is designed for one-hande
 | Expedition | Home screen; watch the live fight | Battle canvas with both grids (top 55%), encounter progress (e.g. 5/9), speed toggle 1×/2×/4×, Recall, "Last wipe" card that opens the replay |
 | Party | Place creatures and edit habits | The 3×3 (or 3×4) grid editor; locked cells shown greyed; party-size counter (e.g. 2/3); tap a creature to open the Habit Editor; preset save/load |
 | Den | The hub | Living Den scene, station slots, hatchery, full collection list with filters (role, family, element) |
-| Map | Choose an expedition | Pick type, then difficulty, then boss; shows party cap, enemy grid size, recommended roles and the boss's mechanic hint |
+| Map | Choose a dungeon or raid | Dungeons/Raids tabs with scene cards, then difficulty; shows party cap, enemy grid size, rooms, and each boss's mechanic and answer |
 | Tamer | Rank and settings | Unlock track progress, Unlock Shop, save export/import, reset |
 
 **Grid editor:** drag creatures from a Den strip at the bottom onto cells. Each placed creature shows a role icon. Warnings appear for common mistakes, such as a melee creature in the Back row or no creature in the Front row.
