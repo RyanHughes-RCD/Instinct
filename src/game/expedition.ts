@@ -4,7 +4,7 @@
 
 import { rollEncounterLoot, type LootDrop } from './loot';
 import {
-  AFFIXES, DUO, EXPEDITION, difficulty, enemyType,
+  AFFIXES, CLIMB, DUO, EXPEDITION, difficulty, enemyType,
   type AffixDef, type DifficultyId, type EncounterEntry, type EnemyTypeId,
 } from '../data/expeditions';
 import { blueprint } from '../data/registry';
@@ -42,6 +42,8 @@ export type EncounterResult = {
   loot?: LootDrop;
   /** The boss a boss room held (raids have two). */
   bossId?: string;
+  /** Level of the strongest enemy, for the XP level-gap rule. Missing on older saves. */
+  enemyLevel?: number;
 };
 
 export type ExpeditionParams = {
@@ -96,6 +98,46 @@ export function instanceOf(e: Pick<ExpeditionParams, 'type' | 'instance'>): Inst
 /** Rooms in one pass of the run. */
 export function roomsOf(e: Pick<ExpeditionParams, 'type' | 'instance'>): Room[] {
   return instanceOf(e).rooms;
+}
+
+type LapKey = Pick<ExpeditionParams, 'type' | 'instance' | 'autoRepeat'> & { seed: number };
+
+/**
+ * The rooms of lap `lap` (0-based). The first lap, and any run that doesn't
+ * auto-repeat, is the dungeon as written. Later laps of a climb are a seeded
+ * shuffle of the dungeon's fight rooms: bosses stay where they are, the
+ * written rest stops become fights, and a rest stop turns up only now and then
+ * (CLIMB.restChance) at a random room.
+ */
+export function lapRooms(e: LapKey, lap: number): Room[] {
+  const rooms = roomsOf(e);
+  if (lap <= 0 || !e.autoRepeat) return rooms;
+  const r: RngState = { rng: hash(e.seed ^ 0x1a9c11b5, lap) | 0 };
+  const out: Room[] = [];
+  let segment: Room[] = [];
+  const flush = (upTo: number) => {
+    const fights = segment.filter((x) => x.kind === 'fight');
+    if (!fights.length) fights.push(...segment);
+    const deck = [...fights];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(nextFloat(r) * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    for (let i = 0; i < segment.length; i++) out.push(deck[i] ?? fights[Math.floor(nextFloat(r) * fights.length)]);
+    segment = [];
+    if (upTo < rooms.length) out.push(rooms[upTo]);
+  };
+  rooms.forEach((room, i) => (room.kind === 'boss' ? flush(i) : segment.push(room)));
+  if (segment.length) flush(rooms.length);
+  if (nextFloat(r) < CLIMB.restChance) {
+    const open = out.map((x, i) => (x.kind === 'fight' && i > 0 ? i : -1)).filter((i) => i >= 0);
+    const rests = rooms.filter((x) => x.kind === 'rest');
+    if (open.length && rests.length) {
+      const at = open[Math.floor(nextFloat(r) * open.length)];
+      out[at] = rests[Math.floor(nextFloat(r) * rests.length)];
+    }
+  }
+  return out;
 }
 
 /** The boss in a boss room. */
@@ -246,9 +288,10 @@ function placeAll(r: RngState, species: { speciesId: string; place: 'front' | 'b
 /** What encounter `index` (global, across repeats) is. Deterministic from the run seed. */
 export function planEncounter(e: ExpeditionState, index: number): EncounterPlan {
   const inst = instanceOf(e);
-  const rooms = inst.rooms;
-  const run = Math.floor(index / rooms.length);
-  const slot = index % rooms.length;
+  const len = inst.rooms.length;
+  const run = Math.floor(index / len);
+  const slot = index % len;
+  const rooms = lapRooms(e, run);
   const room = rooms[slot];
   const kind: EncounterKind = room.kind;
   const seed = hash(e.seed, index);
@@ -261,7 +304,12 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   const r: RngState = { rng: hash(e.seed ^ 0x5eed5eed, index) | 0 };
   const t = enemyType(roomType(inst, room));
   const d = difficulty(e.difficulty);
-  const scale = (lvl: number) => Math.max(1, e.duo ? Math.floor(lvl * DUO.levelMult) : lvl);
+  // Each lap of a climb is tougher: higher levels, more power, now and then an extra enemy.
+  const climb = e.autoRepeat ? run : 0;
+  const duoLevel = (lvl: number) => Math.max(1, e.duo ? Math.floor(lvl * DUO.levelMult) : lvl);
+  const scale = (lvl: number) => Math.max(duoLevel(lvl), Math.min(duoLevel(lvl) + climb * CLIMB.levelsPerLap, duoLevel(d.levels[1] + CLIMB.levelHeadroom)));
+  const tough = Math.pow(1 + CLIMB.toughPctPerLap / 100, climb);
+  const ramp = (pct: number) => Math.round(pct * tough);
   const enemies: CreatureInstance[] = [];
   let n = 0;
   const add = (speciesId: string, level: number, cell: Cell, extra?: CreatureInstance['extraMechanics'], hpPct?: number, powerPct?: number) => {
@@ -279,7 +327,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
   let level: number;
   if (kind === 'boss') {
     const boss = blueprint(t.bossId);
-    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, Math.round(d.bossHpPct * (t.bossHpMult ?? 1) * (e.duo ? DUO.bossHpMult : 1)), Math.round(d.bossPowerPct * (e.duo ? DUO.bossPowerMult : 1)));
+    add(t.bossId, scale(d.bossLevel), { ...t.bossCell }, d.heroicMechanics ? boss.heroicMechanics : undefined, ramp(d.bossHpPct * (t.bossHpMult ?? 1) * (e.duo ? DUO.bossHpMult : 1)), ramp(d.bossPowerPct * (e.duo ? DUO.bossPowerMult : 1)));
     level = scale(d.levels[1]); // adds come at the top of the band
     count = Math.max(0, d.bossAdds + (e.duo ? DUO.bossAddsDelta : 0));
   } else {
@@ -287,7 +335,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
     const fightNo = rooms.slice(0, slot).filter((x) => x.kind === 'fight').length;
     const fights = rooms.filter((x) => x.kind === 'fight').length;
     level = scale(d.levels[0] + Math.floor(((d.levels[1] - d.levels[0]) * fightNo) / fights));
-    count = Math.max(1, rangeInt(r, d.enemies[0], d.enemies[1]) + (e.duo ? DUO.enemyDelta : 0));
+    count = Math.max(1, rangeInt(r, d.enemies[0], d.enemies[1]) + (e.duo ? DUO.enemyDelta : 0)) + Math.min(CLIMB.maxExtraEnemies, Math.floor(climb / CLIMB.extraEnemyEvery));
   }
   const heavyMax = t.heavyMax === undefined ? Infinity : kind === 'boss' ? 0 : t.heavyMax;
   const table = t.table.filter((x) => !x.notAt?.includes(d.id));
@@ -298,7 +346,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
     picks.push(pickWeighted(r, pool.length ? pool : table));
   }
   const cells = placeAll(r, picks, d.gridCols, enemies);
-  cells.forEach((cell, i) => add(picks[i].speciesId, level, cell, undefined, undefined, Math.round(d.enemyPowerPct * (e.duo ? DUO.powerMult : 1))));
+  cells.forEach((cell, i) => add(picks[i].speciesId, level, cell, undefined, climb ? ramp(100) : undefined, ramp(d.enemyPowerPct * (e.duo ? DUO.powerMult : 1))));
   return { index, run, slot, kind, seed, enemies, rules };
 }
 
@@ -339,16 +387,15 @@ export function expeditionReplay(e: ExpeditionState, which: 'wipe' | 'current'):
 }
 
 /** The room an encounter index is in. */
-export function roomAt(e: Pick<ExpeditionParams, 'type' | 'instance'>, index: number): Room {
-  const rooms = roomsOf(e);
-  return rooms[index % rooms.length];
+export function roomAt(e: LapKey, index: number): Room {
+  const len = roomsOf(e).length;
+  return lapRooms(e, Math.floor(index / len))[index % len];
 }
 
 /** Run and room labels for an encounter index, e.g. "Run 2 · Ram Run (6/9)". */
-export function encounterLabel(e: Pick<ExpeditionParams, 'type' | 'instance'>, index: number): string {
-  const rooms = roomsOf(e);
-  const run = Math.floor(index / rooms.length) + 1;
-  return `Run ${run} · ${rooms[index % rooms.length].name} (${(index % rooms.length) + 1}/${rooms.length})`;
+export function encounterLabel(e: LapKey, index: number): string {
+  const len = roomsOf(e).length;
+  return `Run ${Math.floor(index / len) + 1} · ${roomAt(e, index).name} (${(index % len) + 1}/${len})`;
 }
 
 function xpFor(plan: EncounterPlan): number {
@@ -393,10 +440,11 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
     const party = currentParty(e).map((p) => p.uid);
     result = { index: plan.index, run: plan.run, slot: plan.slot, kind: plan.kind, won, ticks: r.ticks, seeds, xp: won ? xpFor(plan) : 0, party };
     const inst = instanceOf(e);
-    const room = inst.rooms[plan.slot];
+    const room = lapRooms(e, plan.run)[plan.slot];
     if (plan.kind === 'boss') result.bossId = roomBoss(inst, room);
+    const level = Math.max(1, ...plan.enemies.map((x) => x.level));
+    result.enemyLevel = level;
     if (won) {
-      const level = Math.max(...plan.enemies.map((x) => x.level));
       const egg = rollEncounterEgg({ rng: hash(e.seed ^ 0x0e66e66e, plan.index) }, roomType(inst, room), level, plan.kind === 'boss');
       if (egg) result.egg = egg;
       // Raid bosses always roll on the better boss table.
@@ -414,13 +462,17 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
     }
   }
   next.resolved += 1;
+  // A climb carries HP and SP into the next lap. Beating the boss gives standing
+  // creatures a breather; only rest stops revive the fainted.
   if (result.won && plan.slot === roomsOf(e).length - 1) {
     next.runsCompleted += 1;
-    if (next.autoRepeat) {
-      next.hp = fullHp(next.partySnapshot);
-      next.sp = fullSp(next.partySnapshot);
+    if (!next.autoRepeat) next.completed = true;
+    else {
+      for (const p of next.partySnapshot) {
+        const hp = next.hp[p.uid] ?? 0;
+        if (hp > 0) next.hp[p.uid] = Math.min(maxHpOf(p), hp + Math.floor((maxHpOf(p) * CLIMB.bossHealPct) / 100));
+      }
     }
-    else next.completed = true;
   }
   next.results.push(result);
   if (next.results.length > RESULTS_KEPT) next.results.splice(0, next.results.length - RESULTS_KEPT);

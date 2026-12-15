@@ -12,6 +12,8 @@ export const TAMER_XP = {
   bossKill: { novice: 40, veteran: 80, heroic: 160, mythic: 320 } as Record<DifficultyId, number>,
   firstClear: { novice: 60, veteran: 150, heroic: 300, mythic: 600 } as Record<DifficultyId, number>,
   firstCatch: 25,
+  /** Boss kills pay tamer XP only for the first few kills per difficulty each day (the same count as Moonstones). */
+  dailyBossKills: 3,
 };
 
 /** What each rank unlocks. Party sizes also need a first boss clear at a difficulty. */
@@ -65,6 +67,15 @@ export function enemyXp(level: number): number {
   return 8 + 4 * level;
 }
 export const BOSS_XP_MULT = 5;
+/**
+ * Share of a fight's XP a creature gets when it is `gap` levels above the
+ * strongest enemy: full up to 4 levels over, then down a fifth per level, to
+ * a tenth. Farming easy fights stops paying long before level 20.
+ */
+export function xpGapMult(gap: number): number {
+  return gap <= XP_GAP.free ? 1 : Math.max(XP_GAP.floor, 1 - XP_GAP.stepPct / 100 * (gap - XP_GAP.free));
+}
+export const XP_GAP = { free: 4, stepPct: 20, floor: 0.1 };
 
 export const MAX_BOND = 4;
 /** Total Bond XP needed to reach Bond 1, 2, 3, 4. A won fight gives each creature that fought 1. */

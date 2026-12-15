@@ -4,7 +4,7 @@
 import { EXPEDITION, difficulty, enemyType } from '../../data/expeditions';
 import { blueprint } from '../../data/registry';
 import {
-  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, instanceOf, isOver, maxHpOf, spOf, planEncounter, roomAt,
+  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, instanceOf, isOver, maxHpOf, spOf, planEncounter, roomAt, lapRooms,
   type EncounterPlan, type ExpeditionState,
 } from '../../game/expedition';
 import type { BattleResult } from '../../sim/battle';
@@ -50,12 +50,12 @@ function loadBattle(key: string, make: () => BattleResult): void {
 export function liveScreen(nav: Nav): HTMLElement {
   const e = nav.store.state.expedition as ExpeditionState;
   const inst = instanceOf(e);
-  const rooms = inst.rooms;
   const d = difficulty(e.difficulty);
   const over = isOver(e);
   const index = over && e.wipedOn !== undefined ? e.wipedOn : e.resolved;
-  const run = Math.floor(index / rooms.length);
-  const runStart = run * rooms.length;
+  const run = Math.floor(index / inst.rooms.length);
+  const runStart = run * inst.rooms.length;
+  const rooms = lapRooms(e, run);
   const affix = affixOf(e);
 
   // ---- progress dots for the current run

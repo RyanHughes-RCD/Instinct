@@ -14,7 +14,8 @@
     "progression": "vite-node scripts/progression.ts",
     "sprites": "vite-node scripts/sprites.ts",
     "balance": "vite-node scripts/balance.ts",
-    "economy": "vite-node scripts/economy.ts"
+    "economy": "vite-node scripts/economy.ts",
+    "overnight": "vite-node scripts/overnight.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
