@@ -143,7 +143,7 @@ describe('resolving encounters', () => {
     expect(w.result.frames).toBeDefined();
   });
 
-  it('auto-repeat starts the next run at full HP after the boss', () => {
+  it('auto-repeat goes on to the next lap after the boss, with a breather but no full heal', () => {
     const e0 = start({ autoRepeat: true }, NOVICE_DUO, 1);
     let e = e0;
     for (let i = 0; i < EXPEDITION.slots; i++) e = resolveNext(e).state;
@@ -151,7 +151,8 @@ describe('resolving encounters', () => {
     expect(e.results.at(-1)!.won).toBe(true);
     expect(e.runsCompleted).toBe(1);
     expect(e.completed).toBe(false);
-    for (const p of NOVICE_DUO) expect(e.hp[p.uid]).toBe(maxHpOf(p));
+    // HP carries over (plus the post-boss breather), so it never exceeds max and a fainted creature stays down.
+    for (const p of NOVICE_DUO) expect(e.hp[p.uid]).toBeLessThanOrEqual(maxHpOf(p));
     expect(planEncounter(e, e.resolved).run).toBe(1);
     // Without auto-repeat the run completes instead.
     let once = start({ autoRepeat: false }, NOVICE_DUO, 1);

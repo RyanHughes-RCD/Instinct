@@ -181,6 +181,33 @@ export const EXPEDITION = {
   seedsPerLevel: 2,
 };
 
+/**
+ * Auto-repeat is a climb: after the authored first lap, each lap is a freshly
+ * shuffled set of the dungeon's rooms, tougher than the last, with rest stops
+ * only now and then. The party keeps its HP and SP between laps, so the climb
+ * ends at a wipe instead of farming the same fights all night.
+ */
+export const CLIMB = {
+  /** Enemy (and boss) levels added per lap after the first... */
+  levelsPerLap: 1,
+  /** ...up to this many levels above the top of the difficulty's band, so a Novice climb can't level a party to 20. */
+  levelHeadroom: 2,
+  /**
+   * Enemy (and boss) HP and power grow this many percent per lap, compounding,
+   * with no cap. Levels stop at the headroom but this doesn't, so every climb
+   * meets a wall however far the party has levelled.
+   */
+  toughPctPerLap: 8,
+  /** One extra enemy per fight every this many laps (the grid still caps it). */
+  extraEnemyEvery: 3,
+  /** At most this many extra enemies per fight. */
+  maxExtraEnemies: 2,
+  /** Chance that a lap after the first has a rest stop, at a random room. */
+  restChance: 0.35,
+  /** HP (% of max) every creature gets back after a lap's boss falls; fainted ones stay down until a rest stop. */
+  bossHealPct: 50,
+};
+
 export function enemyType(id: EnemyTypeId): EnemyTypeDef {
   return ENEMY_TYPES.find((t) => t.id === id)!;
 }

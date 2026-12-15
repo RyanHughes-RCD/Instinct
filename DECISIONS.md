@@ -444,3 +444,17 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - Saves: `instance` is an optional field on the run; runs from older saves fall back to their type's dungeon. There's no save version bump.
 - The Expedition tab is now "Run". Code and the save keep the `expedition` names.
 - Art: six 256×128 PixelLab scenes (four dungeons, two raids) and 13 32×32 gear icons (three slots, rune, nine Legendaries) replace emoji glyphs. `npm run sprites` copies them to public/. The app icon background moved from the old moss to Tide Pool teal.
+
+## Overnight climb
+
+- **Why:** the first real overnight run (Novice Brutes, Duo, auto-repeat, about 7 hours) looped the same 9 rooms 30 times at full HP each lap. It never wiped, and the night ended at tamer rank 5 with both creatures at level 20. `npm run overnight` reproduces it on the old code (a level 6 pair: rank 5, level 20/20).
+- **Auto-repeat is now a climb** (the user's suggestion: randomized encounter sets that get progressively harder, with rare rest stops sprinkled in):
+  - Lap 1 is the dungeon as written, so the tutorial, first clears and the balance sweep are unchanged. Runs without auto-repeat never change.
+  - Later laps shuffle the dungeon's fight rooms (raids shuffle within each wing, so a wing keeps its enemy type). Bosses keep their positions. The written rest rooms become fights, and a lap gets one rest stop at a random room 35% of the time.
+  - Each lap adds a level (up to 2 above the band, so a Novice climb tops out at level 6 enemies), 8% HP and power, compounding with no cap, and an extra enemy every 3 laps, at most 2. Levels are capped and toughness isn't, so a party that out-levels the band still meets a wall.
+  - HP and SP carry between laps. Beating a boss heals standing creatures 50%, but fainted ones stay down until a rest stop. Without that breather even an over-levelled pair died a few rooms after the first boss.
+- **Creature XP falls off against weaker enemies:** full XP up to 4 levels above the strongest enemy in the fight, then 20% less per level, down to 10%. The Training Grounds share is taken from what the party actually earned.
+- **Tamer XP from boss kills is daily-capped** like the Moonstones: the first 3 kills per difficulty each day pay it. First clears always pay.
+- **Result:** the same night now ends in a wipe after about 1.5 to 2.5 hours (lap 7 to 11 depending on the starter), at rank 2, with the pair around level 13 to 14 (about right for Veteran). `tests/climb.test.ts` keeps this in range. The M5 pacing test (party size 3 in 45 to 120 minutes) and the Moonstone week still pass. The progression bot now treats a wipe after a cleared lap as a finished climb, not a failed run.
+- **Saves:** no version bump. An in-progress auto-repeat run from an older save keeps its seed; laps after the first now follow the climb rules.
+

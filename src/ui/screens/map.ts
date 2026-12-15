@@ -122,7 +122,7 @@ export function mapScreen(nav: Nav): HTMLElement {
       h('button', { class: 'small-btn', onclick: () => { denView.tab = 'banners'; nav.go('den'); } }, `☾ ${st.banners.moonstones}`)),
     h('div', { class: 'panel toggles' },
       toggle('Duo', `2 creatures, ${-DUO.enemyDelta} fewer enemy per fight, lower levels, weaker bosses. Clears count`, pick.duo, (v) => { pick.duo = v; rerender(); }),
-      toggle('Auto-repeat', 'go again after the last boss until a wipe', pick.autoRepeat, (v) => { pick.autoRepeat = v; })),
+      toggle('Auto-repeat', 'keep climbing after the boss: each lap is a new, tougher set of rooms with only the odd rest stop, until a wipe', pick.autoRepeat, (v) => { pick.autoRepeat = v; })),
     h('div', { class: 'start-row' },
       h('span', { class: count > cap ? 'loss' : 'muted' }, `Party ${count}/${cap}`),
       h('button', { class: 'primary', onclick: start, 'aria-disabled': problem ? 'true' : undefined },

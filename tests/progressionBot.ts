@@ -152,7 +152,8 @@ export function runBot(opts: BotOptions = {}): BotResult {
           say(now, 'fixed the tutorial fight');
         } else {
           // Retry a boss you nearly beat; switch type if the run falls apart earlier.
-          if (e.wipedOn % 9 !== 8) wipesHere++;
+          // A climb that cleared its first lap and wiped later just ran its course.
+          if (e.wipedOn % 9 !== 8 && e.runsCompleted === 0) wipesHere++;
           if (wipesHere >= 2) {
             typeIx = (typeIx + 1) % types.length;
             wipesHere = 0;

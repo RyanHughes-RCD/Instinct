@@ -7,9 +7,10 @@ import { TUTORIAL_GATE } from '../data/onboarding';
 import { ENEMY_TYPES, EXPEDITION, difficulty, type DifficultyId } from '../data/expeditions';
 import { WILD_BIOMES } from '../data/wild';
 import { hash } from '../sim/rng';
-import { BOND_XP_PER_WIN, TAMER_XP } from '../data/progression';
+import { BOND_XP_PER_WIN, TAMER_XP, xpGapMult } from '../data/progression';
+import { MOONSTONES } from '../data/banners';
 import {
-  MAX_OFFLINE_ENCOUNTERS, dueCount, fullHp, fullSp, isOver, resolveNext, type EncounterResult, type ExpeditionState,
+  MAX_OFFLINE_ENCOUNTERS, dueCount, fullSp, isOver, resolveNext, type EncounterResult, type ExpeditionState,
 } from './expedition';
 import { addEggs, creditHearth, finishHatches, finishScouts, refreshUnlocks, trainingShare, tripEnds, type Hatched, type ScoutReward } from './den';
 import { addBondXp, addCreatureXp, addTamerXp, displayName } from './progression';
@@ -73,20 +74,24 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
   if (e.tutorial && r.index === TUTORIAL_GATE && !next.onboarding.tutorialDone) {
     next = { ...next, onboarding: { ...next.onboarding, tutorialDone: true } };
   }
-  // Creature XP, split across the creatures that fought; Bond XP for each of them.
+  // Creature XP, split across the creatures that fought, less for creatures well
+  // above the enemies' level; Bond XP for each of them.
   const fighters = r.party.filter((uid) => next.roster.some((c) => c.uid === uid));
   if (fighters.length && r.xp > 0) {
-    const each = Math.floor(r.xp / fighters.length);
+    const share = r.xp / fighters.length;
+    let earned = 0;
     next = {
       ...next,
       roster: next.roster.map((c) => {
         if (!fighters.includes(c.uid)) return c;
+        const each = Math.floor(share * (r.enemyLevel === undefined ? 1 : xpGapMult(c.level - r.enemyLevel)));
+        earned += each;
         const { creature, levels } = addCreatureXp(c, each);
         if (levels > 0) sum.levelUps.push({ uid: c.uid, name: displayName(c), level: creature.level });
         return addBondXp(creature, BOND_XP_PER_WIN).creature;
       }),
     };
-    next = trainingShare(next, r.xp);
+    next = trainingShare(next, earned);
   }
   if (r.loot) {
     const l = addLoot(next, r.loot);
@@ -107,7 +112,11 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
     const bossId = r.bossId ?? e.bossId;
     const type = ENEMY_TYPES.find((x) => x.bossId === bossId)?.id ?? e.type;
     const have = next.bossClears[bossId] ?? [];
-    let xp = TAMER_XP.bossKill[d];
+    // Boss kills pay tamer XP for the first few kills per difficulty each day
+    // (counted on the same daily tally as the Moonstones, before this kill is added).
+    const day = Math.floor(at / MOONSTONES.dayMs);
+    const killsToday = next.banners.daily.day === day ? next.banners.daily.paid.filter((x) => x === d).length : 0;
+    let xp = killsToday < TAMER_XP.dailyBossKills ? TAMER_XP.bossKill[d] : 0;
     if (!have.includes(d)) {
       xp += TAMER_XP.firstClear[d];
       next = { ...next, bossClears: { ...next.bossClears, [bossId]: [...have, d] } };
@@ -139,7 +148,10 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
   return next;
 }
 
-/** Between auto-repeat runs the party snapshot catches up with levels, Bond and evolution (habits stay). */
+/**
+ * Between laps of a climb the party snapshot catches up with levels, Bond and
+ * evolution (habits stay). HP and SP carry over: only rest stops heal.
+ */
 function refreshSnapshot(e: ExpeditionState, roster: OwnedCreature[]): ExpeditionState {
   const partySnapshot = e.partySnapshot.map((p) => {
     const c = roster.find((x) => x.uid === p.uid);
@@ -148,7 +160,9 @@ function refreshSnapshot(e: ExpeditionState, roster: OwnedCreature[]): Expeditio
     const gear = loadoutOf(c);
     return { ...rest, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost, attune: c.attune, ...(gear ? { gear } : {}) };
   });
-  return { ...e, partySnapshot, hp: fullHp(partySnapshot), sp: fullSp(partySnapshot) };
+  const cap = fullSp(partySnapshot);
+  const sp = Object.fromEntries(partySnapshot.map((p) => [p.uid, Math.min(cap[p.uid], e.sp?.[p.uid] ?? cap[p.uid])]));
+  return { ...e, partySnapshot, sp };
 }
 
 /** Advance everything to `now`. */
