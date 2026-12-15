@@ -3,6 +3,7 @@
 // role-allowed choices; invalid ones are greyed with a reason; locked ones sit
 // at the bottom with what unlocks them.
 
+import { autoMoveOf, knownMoves, moveSpCost } from '../../data/spellpower';
 import { CONDITIONS } from '../../data/conditions';
 import { FAMILIES } from '../../data/families';
 import { moveDef } from '../../data/moves';
@@ -18,7 +19,7 @@ import { slotInfo } from '../../game/progression';
 import { actionStage, lockReason, type UnlockState } from '../../game/unlocks';
 import { runBattle } from '../../sim/battle';
 import { formatEvent } from '../../sim/logFormat';
-import { buildHabits, grow, slotsFor, speciesOf } from '../../sim/state';
+import { buildHabits, grow, slotsFor, speciesOf, spellCapOf } from '../../sim/state';
 import { ROLE_ICONS, tokenStyle } from '../art';
 import { draggable } from '../components/drag';
 import { openSheet } from '../components/sheet';
@@ -246,7 +247,7 @@ function buildHabitList(t: HabitEditTarget, save: (next: Habit[]) => void): HTML
   });
 
   const canAdd = habits.length < ownCap;
-  const firstMove = sp.moves.find((m) => !lockReason(actionStage(m), u, m) && moveDef(m)?.side === 'enemy') ?? 'guard';
+  const firstMove = knownMoves(sp).find((m) => !lockReason(actionStage(m), u, m) && moveDef(m)?.side === 'enemy') ?? 'guard';
   const addBtn = h(
     'button',
     {
@@ -326,9 +327,10 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
   const moves = h(
     'ul',
     { class: 'moves' },
-    ...sp.moves.map((m) => {
+    ...knownMoves(sp).map((m) => {
       const lock = lockReason(actionStage(m), u, m);
-      return h('li', { class: lock ? 'locked' : '' }, h('strong', {}, (lock ? '🔒 ' : '') + actionLabel(m)), h('span', { class: 'muted small' }, ` ${lock ?? moveDetail(m)}`));
+      const price = m === autoMoveOf(sp) ? 'Auto-attack, free' : `${moveSpCost(m)} SP`;
+      return h('li', { class: lock ? 'locked' : '' }, h('strong', {}, (lock ? '🔒 ' : '') + actionLabel(m)), h('span', { class: 'muted small' }, ` ${price} · ${lock ?? moveDetail(m)}`));
     }),
   );
   const stat = (k: 'hp' | 'atk' | 'mag' | 'def' | 'spd') => `${k.toUpperCase()} ${grow(sp.stats[k], cr.level)}`;
@@ -349,7 +351,8 @@ export function habitEditorScreen(nav: Nav, uid: string): HTMLElement {
       { class: 'creature-card' },
       h('div', { class: 'small' }, `${cap(sp.temperament)} · ${fam?.name ?? sp.family}${sp.mind ? ` · Mind: ${cap(sp.mind)}` : ''} · ${habits.length + instinctCount + wild}/${slots} slots (Bond ${cr.bond} · max ${slotCap})`),
       h('div', { class: 'muted small' }, ['hp', 'atk', 'mag', 'def', 'spd'].map((k) => stat(k as 'hp')).join(' · ')),
-      h('div', { class: 'muted small' }, `Passive: ${role?.passive}`),
+      h('div', { class: 'muted small' }, `Spell capacity ${spellCapOf(cr)} · Passive: ${role?.passive}`),
+      sp.passive && h('div', { class: 'small' }, `✦ ${sp.passive.name}: ${sp.passive.text}`),
       moves,
       cell ? null : h('div', { class: 'note' }, 'Not in the party. Back-row checks are skipped until it is placed.'),
     ),

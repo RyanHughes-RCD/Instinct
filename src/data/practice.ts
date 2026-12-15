@@ -23,8 +23,9 @@ export const PRACTICE_FIGHTS: PracticeFight[] = [
     hint: 'Two heavy hitters up front. A sturdy Front row and a healer win this.',
     seed: 101,
     enemies: [
-      { uid: 'e-brute-1', speciesId: 'highland_brute', level: LEVEL, cell: { row: 0, col: 0 }, habits: hit('brute_smash') },
-      { uid: 'e-brute-2', speciesId: 'highland_brute', level: LEVEL, cell: { row: 0, col: 2 }, habits: hit('brute_smash') },
+      // Two levels up since M8 made auto-attacks stronger, so the default layout still loses.
+      { uid: 'e-brute-1', speciesId: 'highland_brute', level: LEVEL + 2, cell: { row: 0, col: 0 }, habits: hit('brute_smash') },
+      { uid: 'e-brute-2', speciesId: 'highland_brute', level: LEVEL + 2, cell: { row: 0, col: 2 }, habits: hit('brute_smash') },
     ],
   },
   {

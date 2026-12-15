@@ -4,10 +4,11 @@
 import { EXPEDITION, difficulty, enemyType } from '../../data/expeditions';
 import { blueprint } from '../../data/registry';
 import {
-  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, isOver, maxHpOf, planEncounter,
+  affixOf, battleFor, encounterClock, encounterLabel, expeditionReplay, isOver, maxHpOf, spOf, planEncounter,
   type EncounterPlan, type ExpeditionState,
 } from '../../game/expedition';
 import type { BattleResult } from '../../sim/battle';
+import { spellCapOf } from '../../sim/state';
 import { formatEvent } from '../../sim/logFormat';
 import { BattleView } from '../battleCanvas';
 import { h, toast } from '../dom';
@@ -132,13 +133,18 @@ export function liveScreen(nav: Nav): HTMLElement {
       const max = maxHpOf(p);
       const hp = e.hp[p.uid] ?? 0;
       const pct = Math.round((hp / max) * 100);
+      const spCap = Math.max(0, spellCapOf(p));
+      const spNow = spOf(e, p.uid);
       return h(
         'li',
         { class: hp > 0 ? '' : 'fainted' },
         h('span', { class: 'hp-name' }, p.name ?? blueprint(p.speciesId).name),
-        h('div', { class: 'hp-bar', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(max), 'aria-valuenow': String(hp) },
-          h('div', { class: `hp-fill${pct < 35 ? ' low' : ''}`, style: `width:${pct}%` })),
-        h('span', { class: 'small muted' }, hp > 0 ? `${hp}/${max}` : 'Fainted'),
+        h('div', { class: 'bars' },
+          h('div', { class: 'hp-bar', role: 'meter', 'aria-label': 'HP', 'aria-valuemin': '0', 'aria-valuemax': String(max), 'aria-valuenow': String(hp) },
+            h('div', { class: `hp-fill${pct < 35 ? ' low' : ''}`, style: `width:${pct}%` })),
+          h('div', { class: 'sp-bar', role: 'meter', 'aria-label': 'Spellpower', 'aria-valuemin': '0', 'aria-valuemax': String(spCap), 'aria-valuenow': String(spNow) },
+            h('div', { class: 'sp-fill', style: `width:${spCap ? Math.round((100 * spNow) / spCap) : 0}%` }))),
+        h('span', { class: 'small muted' }, hp > 0 ? `${hp}/${max}` : 'Fainted', h('br', {}), `${spNow}/${spCap} SP`),
       );
     }),
   );

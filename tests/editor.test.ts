@@ -50,7 +50,7 @@ describe('habit validation', () => {
     const t = targetOptions(h('always', 'nearest_enemy', 'mend'), U(8));
     expect(t.find((x) => x.id === 'nearest_enemy')?.state).toBe('invalid');
     expect(t.find((x) => x.id === 'lowest_hp_ally')?.state).toBe('ok');
-    expect(conditionOptions(U(1)).filter((c) => c.state === 'ok').map((c) => c.id)).toEqual(['always', 'self_hp_below']);
+    expect(conditionOptions(U(1)).filter((c) => c.state === 'ok').map((c) => c.id)).toEqual(['always', 'self_hp_below', 'self_sp_at_least']);
   });
 
   it('fits the target after an action change', () => {

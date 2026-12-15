@@ -26,6 +26,21 @@ describe('balance across difficulties', () => {
     });
   }
 
+  it('M8: saving spellpower for the boss beats spending it on every fight', () => {
+    let save = 0, greedy = 0, greedyReach = 0, runs = 0;
+    for (const t of MVP_TYPES) {
+      const a = measure(t, 'heroic', teamFor(t, 'heroic', 19, { stage: 8 }), N);
+      const g = measure(t, 'heroic', teamFor(t, 'heroic', 19, { stage: 8, greedy: true }), N);
+      save += a.clears;
+      greedy += g.clears;
+      greedyReach += g.bossReached;
+      runs += N;
+    }
+    expect(save / runs, 'the saving team clears').toBeGreaterThanOrEqual(0.85);
+    expect(greedy / runs, 'the greedy team mostly fails').toBeLessThanOrEqual(0.5);
+    expect(greedyReach / runs, 'it still reaches the boss: the boss is where it runs dry').toBeGreaterThanOrEqual(0.75);
+  });
+
   it('boss answers matter: Cleanse for the Archskull, Interrupt for the Starwyrm Oracle', () => {
     expect(rate('undead', 'heroic', 19, { stage: 8 })).toBeGreaterThanOrEqual(0.75);
     expect(rate('undead', 'heroic', 19, { stage: 8, answers: false })).toBeLessThanOrEqual(0.25);

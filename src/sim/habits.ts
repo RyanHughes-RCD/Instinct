@@ -6,6 +6,7 @@ import { ACTION_PERMISSIONS } from '../data/roles';
 import { targetDef } from '../data/targets';
 import type { ActionId, Habit, MoveDef, SharedActionId, SignalId, StatusId, TargetId } from '../data/types';
 import { byNearestColumn, coversRow, frontRow, frontmostRow, isAdjacent, meleeReachable, rearmostRow, ROWS } from './grid';
+import { canAfford, spCostFor, unlimitedSp } from './passives';
 import { byId, getStatus, hasStatus, hpPct, living, other, type BattleState, type CombatantState } from './state';
 
 export type HabitCheck = { index: number; matched: boolean; reason: string };
@@ -52,12 +53,12 @@ export function actionSide(action: ActionId): 'self' | 'ally' | 'enemy' {
   return m ? m.side : 'enemy';
 }
 
-export function canUseAction(c: Pick<CombatantState, 'role' | 'subRole' | 'moves'>, action: ActionId): boolean {
+export function canUseAction(c: Pick<CombatantState, 'role' | 'subRole' | 'moves'> & { auto?: string }, action: ActionId): boolean {
   if (isShared(action)) {
     const p = ACTION_PERMISSIONS[action];
     return p.roles.includes(c.role) || p.subRoles.includes(c.subRole);
   }
-  return c.moves.includes(action);
+  return c.moves.includes(action) || c.auto === action;
 }
 
 export function isBackRow(c: CombatantState): boolean {
@@ -137,6 +138,10 @@ export function checkCondition(actor: CombatantState, habit: Habit, s: BattleSta
       let best = 0;
       for (let r = 0; r < ROWS; r++) best = Math.max(best, enemies.filter((e) => coversRow(e, r)).length);
       return res(best >= Number(p), `most in a row ${best}`);
+    }
+    case 'self_sp_at_least': {
+      if (unlimitedSp(actor)) return res(true, 'unlimited SP');
+      return res(actor.sp >= Number(p), `${actor.sp} SP`);
     }
     case 'heard_signal': {
       if (hasStatus(actor, 'silenced')) return { ok: false, reason: `${label}: false (Silenced)` };
@@ -238,6 +243,7 @@ export function tryHabit(
   const move = isShared(action) ? undefined : moveDef(action);
   if (move && move.range === 'melee' && isBackRow(actor)) return why('melee move from Back row');
   if (action === 'swap' && hasStatus(actor, 'rooted')) return why('Rooted, cannot Swap');
+  if (!canAfford(actor, action)) return why(`needs ${spCostFor(actor, action)} SP, has ${actor.sp}`);
 
   const side = actionSide(action);
   const tdef = targetDef(habit.target);
@@ -286,9 +292,14 @@ export function mimicHabit(actor: CombatantState, s: BattleState): Habit | null 
 
 // ---------------------------------------------------------------- the list
 
-/** First usable enemy move on nearest_enemy, else Guard. */
+/**
+ * The default when no habit fires: the free auto-attack on nearest_enemy (a
+ * ranged auto falls back to the nearest enemy by column), else Guard.
+ * Creatures with unlimited SP (enemies) may also fall back to their other moves.
+ */
 export function defaultDecision(actor: CombatantState, s: BattleState): Resolved {
-  for (const id of actor.moves) {
+  const order = unlimitedSp(actor) ? [actor.auto, ...actor.moves.filter((m) => m !== actor.auto)] : [actor.auto];
+  for (const id of order) {
     const m = moveDef(id);
     if (!m || m.side !== 'enemy' || m.chargeTurns) continue;
     const h: Habit = { condition: 'always', target: 'nearest_enemy', action: id, enabled: true };
@@ -322,5 +333,5 @@ export function evaluateHabits(actor: CombatantState, s: BattleState): Decision 
     return { habitIndex: m.index, action: m.action, target: m.target, targetIds: m.targetIds, checked, matches, notes };
   }
   const d = defaultDecision(actor, s);
-  return { habitIndex: null, action: d.action, target: d.target, targetIds: d.targetIds, checked, matches, notes: ['no habit matched → default'] };
+  return { habitIndex: null, action: d.action, target: d.target, targetIds: d.targetIds, checked, matches, notes: [d.action === actor.auto ? 'no habit matched → auto-attack' : 'no habit matched → default'] };
 }

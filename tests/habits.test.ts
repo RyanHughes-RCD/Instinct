@@ -60,7 +60,7 @@ describe('evaluateHabits', () => {
     crag.turn = 2;
     const d = evaluateHabits(crag, s);
     expect(d.habitIndex).toBe(null);
-    expect(d.notes).toContain('no habit matched → default');
+    expect(d.notes).toContain('no habit matched → auto-attack');
     expect(d.action).toBe('rock_slam');
   });
 

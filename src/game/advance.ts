@@ -9,7 +9,7 @@ import { WILD_BIOMES } from '../data/wild';
 import { hash } from '../sim/rng';
 import { BOND_XP_PER_WIN, TAMER_XP } from '../data/progression';
 import {
-  MAX_OFFLINE_ENCOUNTERS, dueCount, fullHp, isOver, resolveNext, type EncounterResult, type ExpeditionState,
+  MAX_OFFLINE_ENCOUNTERS, dueCount, fullHp, fullSp, isOver, resolveNext, type EncounterResult, type ExpeditionState,
 } from './expedition';
 import { addEggs, creditHearth, finishHatches, finishScouts, refreshUnlocks, trainingShare, tripEnds, type Hatched, type ScoutReward } from './den';
 import { addBondXp, addCreatureXp, addTamerXp, displayName } from './progression';
@@ -124,9 +124,9 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
 function refreshSnapshot(e: ExpeditionState, roster: OwnedCreature[]): ExpeditionState {
   const partySnapshot = e.partySnapshot.map((p) => {
     const c = roster.find((x) => x.uid === p.uid);
-    return c ? { ...p, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost } : p;
+    return c ? { ...p, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost, attune: c.attune } : p;
   });
-  return { ...e, partySnapshot, hp: fullHp(partySnapshot) };
+  return { ...e, partySnapshot, hp: fullHp(partySnapshot), sp: fullSp(partySnapshot) };
 }
 
 /** Advance everything to `now`. */

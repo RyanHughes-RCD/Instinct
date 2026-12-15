@@ -177,7 +177,8 @@ describe('battle rules', () => {
   it('Stunned and Silenced work', () => {
     const p = [mk('fin', 'hushfin', 1, 1, [h('self_no_status', 'nearest_enemy', 'ink_cloud', 'guarding'), h('always', 'nearest_enemy', 'mute_wave')])];
     const e = [mk('caller', 'wispwick', 0, 1, [h('always', 'self', 'emit_rally')])];
-    const r = runBattle(p, e, 11, { maxTicks: 200 });
+    // The Hexer fights on the enemy side, where SP is unlimited (M8), so this tests the statuses, not its SP.
+    const r = runBattle(e, p, 11, { maxTicks: 200 });
     expect(r.log.some((x) => x.actorId === 'caller' && x.action === '(stunned)')).toBe(true);
   });
 

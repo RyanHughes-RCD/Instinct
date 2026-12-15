@@ -5,7 +5,9 @@
 
 import { DIFFICULTIES, ENEMY_TYPES, difficulty, type DifficultyId, type EnemyTypeId } from '../src/data/expeditions';
 import { EVOLVE_LEVEL } from '../src/data/evolutions';
+import { moveDef } from '../src/data/moves';
 import { blueprint } from '../src/data/registry';
+import { abilityMoves } from '../src/data/spellpower';
 import type { Cell, CreatureInstance, Habit } from '../src/data/types';
 import { catchUp, startExpedition, type ExpeditionState } from '../src/game/expedition';
 import { actionStage, conditionStage, targetStage } from '../src/game/unlocks';
@@ -16,7 +18,8 @@ export const ENTRY_STAGE: Record<DifficultyId, number> = { novice: 1, veteran: 2
 
 /** Recommended creatures per enemy type, in the order they join as the party cap grows. */
 export const TEAMS: Record<string, string[]> = {
-  brutes: ['cragling', 'sporeling', 'bramblehorn', 'emberwyrm', 'mantiss'],
+  // M8: Brutes reward "two tanks, taunt swaps, healers"; with Mends costing SP, the fifth slot is a second healer.
+  brutes: ['cragling', 'sporeling', 'bramblehorn', 'emberwyrm', 'driplet'],
   swarm: ['cragling', 'sporeling', 'grimskull', 'emberwyrm', 'driplet'],
   arcanists: ['bramblehorn', 'sporeling', 'mantiss', 'echobat', 'emberwyrm'],
   undead: ['cragling', 'sporeling', 'wispwick', 'riptusk', 'driplet'],
@@ -33,66 +36,54 @@ const H = (condition: Habit['condition'], target: Habit['target'], action: strin
  * DESIGN.md, so a run can be measured with and without them.
  */
 const LIBRARY: Record<string, (Habit & { answer?: true })[]> = {
+  // M8: abilities cost spellpower for the whole run, so these lists spend it on
+  // answers, emergencies and the boss, and let free auto-attacks do the rest.
   cragling: [
     { ...H('sunder_at_least', 'boss', 'taunt', 3), answer: true },
-    H('ally_hp_below', 'enemy_frontline', 'taunt', 50),
-    H('self_hp_below', 'self', 'harden', 50),
-    H('always', 'nearest_enemy', 'rock_slam'),
+    H('ally_hp_below', 'enemy_frontline', 'taunt', 35),
+    H('self_hp_below', 'self', 'harden', 40),
   ],
   bramblehorn: [
     { ...H('sunder_at_least', 'boss', 'taunt', 3), answer: true },
     { ...H('enemy_charging', 'charging_enemy', 'interrupt'), answer: true },
     H('self_hp_below', 'self', 'thorn_hide', 40),
-    H('always', 'nearest_enemy', 'horn_jab'),
   ],
   ossuary_hound: [
     { ...H('sunder_at_least', 'boss', 'taunt', 3), answer: true },
     H('self_hp_below', 'self', 'guard', 40),
-    H('always', 'nearest_enemy', 'bone_bite'),
   ],
   sporeling: [
     { ...H('ally_has_status', 'ally_with_status', 'cleanse', 'doom'), answer: true },
-    H('ally_hp_below', 'lowest_hp_ally', 'mend', 60),
-    H('self_hp_below', 'self', 'mend', 60),
-    H('always', 'enemy_frontline', 'spore_cloud'),
-    H('always', 'nearest_enemy', 'spore_cloud'),
+    H('ally_hp_below', 'lowest_hp_ally', 'mend', 55),
+    H('always', 'lowest_hp_enemy', 'spore_pop'),
   ],
   driplet: [
     { ...H('ally_has_status', 'ally_with_status', 'cleanse', 'doom'), answer: true },
     H('ally_hp_below', 'lowest_hp_ally', 'bubble', 60),
-    H('self_hp_below', 'self', 'bubble', 60),
-    H('always', 'self', 'guard'),
+    H('always', 'lowest_hp_enemy', 'droplet'),
   ],
   grimskull: [
     { ...H('enemies_in_row', 'enemy_frontline', 'soul_flare', 3), answer: true },
-    H('boss_present', 'boss', 'hex_bolt'),
-    H('always', 'lowest_hp_enemy', 'soul_flare'),
-    H('always', 'nearest_enemy', 'soul_flare'),
+    H('always', 'lowest_hp_enemy', 'hex_bolt'),
   ],
   emberwyrm: [
-    H('boss_present', 'boss', 'flame_spit'),
+    H('boss_present', 'boss', 'inferno'),
     H('always', 'lowest_hp_enemy', 'flame_spit'),
-    H('always', 'nearest_enemy', 'flame_spit'),
   ],
   mantiss: [
     H('boss_present', 'boss', 'backline_pounce'),
-    H('always', 'enemy_backline', 'backline_pounce'),
-    H('always', 'lowest_hp_enemy', 'scythe_dash'),
-    H('always', 'nearest_enemy', 'scythe_dash'),
+    H('always', 'enemy_backline', 'scythe_dash'),
   ],
   echobat: [
-    { ...H('enemy_charging', 'charging_enemy', 'interrupt'), answer: true },
-    H('always', 'lowest_hp_enemy', 'screech'),
-    H('always', 'nearest_enemy', 'screech'),
+    { ...H('enemy_charging', 'charging_enemy', 'screech'), answer: true },
+    H('always', 'lowest_hp_enemy', 'wing_buffet'),
   ],
   wispwick: [
     { ...H('ally_has_status', 'ally_with_status', 'cleanse', 'doom'), answer: true },
-    H('boss_present', 'boss', 'flicker'),
     H('always', 'lowest_hp_enemy', 'flicker'),
-    H('always', 'nearest_enemy', 'flicker'),
   ],
-  riptusk: [H('boss_present', 'boss', 'gore'), H('always', 'lowest_hp_enemy', 'gore'), H('always', 'nearest_enemy', 'gore')],
-  pyrrhox: [H('always', 'lowest_hp_enemy', 'blaze_rush'), H('always', 'nearest_enemy', 'claw')],
+  riptusk: [H('always', 'lowest_hp_enemy', 'gore')],
+  pyrrhox: [H('boss_present', 'boss', 'blaze_rush'), H('always', 'lowest_hp_enemy', 'claw')],
 };
 
 const unlockedAt = (h: Habit, stage: number) =>
@@ -101,7 +92,10 @@ const unlockedAt = (h: Habit, stage: number) =>
 const isMelee = (id: string) => ['tank'].includes(blueprint(id).role) || ['striker', 'skirmisher'].includes(blueprint(id).subRole);
 
 /** A party for an expedition: tanks and melee in the Front row, the rest in the Back. */
-export function teamFor(type: EnemyTypeId, diff: DifficultyId, level: number, opts: { answers?: boolean; stage?: number; duo?: boolean; starter?: string } = {}): CreatureInstance[] {
+export function teamFor(
+  type: EnemyTypeId, diff: DifficultyId, level: number,
+  opts: { answers?: boolean; stage?: number; duo?: boolean; starter?: string; greedy?: boolean } = {},
+): CreatureInstance[] {
   const d = difficulty(diff);
   const stage = opts.stage ?? ENTRY_STAGE[diff];
   const cap = opts.duo ? 2 : d.partyCap;
@@ -111,12 +105,27 @@ export function teamFor(type: EnemyTypeId, diff: DifficultyId, level: number, op
   const mid: Cell[] = [0, 1, 2, 3].slice(0, d.gridCols).map((col) => ({ row: 1, col }));
   return ids.map((id, i) => {
     const cell = isMelee(id) ? front.shift() ?? mid.shift()! : back.shift() ?? mid.shift()!;
-    const habits = (LIBRARY[id] ?? []).filter((h) => (opts.answers ?? true) || !h.answer).filter((h) => unlockedAt(h, stage))
+    let habits = (LIBRARY[id] ?? []).filter((h) => (opts.answers ?? true) || !h.answer).filter((h) => unlockedAt(h, stage))
       .map(({ answer: _a, ...h }) => h);
+    if (opts.greedy) habits = [...greedyHabits(id).filter((h) => unlockedAt(h, stage)), ...habits];
     const inst: CreatureInstance = { uid: `b${i}-${id}`, speciesId: id, level, cell, habits, evolved: level >= EVOLVE_LEVEL };
     const pinned = blueprint(id).instinct ? 1 : 0;
     return { ...inst, habits: habits.slice(0, Math.max(0, slotsFor(inst) - pinned)) };
   });
+}
+
+/**
+ * The M8 "spam" player: every creature fires its signature ability whenever it
+ * can (healers top everyone up at 90%), instead of saving spellpower.
+ */
+function greedyHabits(id: string): Habit[] {
+  const sp = blueprint(id);
+  const out: Habit[] = [];
+  for (const m of abilityMoves(sp).map((x) => moveDef(x)!)) {
+    if (m.side === 'ally' && m.effects.some((e) => e.type === 'heal')) out.push(H('ally_hp_below', 'lowest_hp_ally', m.id, 90));
+    else if (m.side === 'enemy' && m.power > 0) out.push(H('always', m.range === 'melee' ? 'nearest_enemy' : 'lowest_hp_enemy', m.id));
+  }
+  return out;
 }
 
 export type RunStats = { runs: number; clears: number; avgCleared: number; bossReached: number };

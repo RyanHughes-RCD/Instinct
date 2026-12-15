@@ -3,6 +3,7 @@
 // still used by tests and the Tamer tab's dev tools.
 
 import { moveDef } from '../data/moves';
+import { knownMoves } from '../data/spellpower';
 import { SPECIES } from '../data/species';
 import type { Cell, Habit, SpeciesDef } from '../data/types';
 import { BOND_XP } from '../data/progression';
@@ -21,6 +22,8 @@ export type OwnedCreature = {
   evolved?: boolean;
   /** Slots lost to Wild Habit extraction. */
   slotsLost?: number;
+  /** Attunement ranks: +1 spell capacity each (Den, Seeds). */
+  attune?: number;
   /** A habit it was caught with; works even if its pieces are locked. Extract to unlock them. */
   wildHabit?: Habit;
   shiny?: boolean;
@@ -37,7 +40,7 @@ export const START_LEVEL = 12;
 
 /** A simple starting habit list built from the species' own moves that are unlocked at `stage`. */
 export function defaultHabits(sp: SpeciesDef, stage = DEFAULT_UNLOCKS.stage): Habit[] {
-  const moves = sp.moves.map((id) => moveDef(id)!).filter((m) => m.stage <= stage);
+  const moves = knownMoves(sp).map((id) => moveDef(id)!).filter((m) => m.stage <= stage);
   const out: Habit[] = [];
   const support = moves.find((m) => m.side === 'ally' && m.effects.some((e) => e.type === 'heal' || e.type === 'shield'));
   if (support && sp.role === 'support') out.push({ condition: 'ally_hp_below', param: 60, target: 'lowest_hp_ally', action: support.id, enabled: true });

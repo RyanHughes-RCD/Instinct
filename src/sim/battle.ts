@@ -5,9 +5,10 @@ import { BOND_NUMBERS } from '../data/families';
 import { moveDef } from '../data/moves';
 import { STATUS_NUMBERS } from '../data/statuses';
 import type { ActionId, BattleRules, CreatureInstance, SignalId } from '../data/types';
-import { emitSignal, faint, newCtx, performAction, releaseCharge, startCharging, takeDamage, type TargetResult, type TurnCtx } from './actions';
+import { emitSignal, faint, heal, newCtx, performAction, releaseCharge, startCharging, takeDamage, type TargetResult, type TurnCtx } from './actions';
 import { onTurnStart } from './bossMechanics';
 import { evaluateHabits, isShared, signalOf, tryHabit, type HabitCheck, type Resolved } from './habits';
+import { giveSp, isAbility, spend, unlimitedSp } from './passives';
 import { chance } from './rng';
 import {
   createState, getStatus, hasStatus, living, restore, snapshot, stateHash,
@@ -54,6 +55,9 @@ export type FrameUnit = {
   id: string;
   hp: number;
   maxHp: number;
+  /** Spellpower and cap; spMax −1 = unlimited. */
+  sp: number;
+  spMax: number;
   alive: boolean;
   cell: { row: number; col: number };
   statuses: { id: string; stacks: number; value: number }[];
@@ -69,6 +73,8 @@ export function captureFrame(s: BattleState): Frame {
       id: c.id,
       hp: c.hp,
       maxHp: c.maxHp,
+      sp: c.sp,
+      spMax: c.spMax,
       alive: c.alive,
       cell: { ...c.cell },
       statuses: c.statuses.map((st) => ({ id: st.id, stacks: st.stacks, value: st.value })),
@@ -110,6 +116,10 @@ function upkeep(s: BattleState, ctx: TurnCtx, c: CombatantState): boolean {
     takeDamage(s, ctx, c, d, 'Poisoned');
   }
   if (!c.alive) return false;
+  if (c.passive?.type === 'regen') {
+    const got = heal(s, ctx, c, Math.max(1, Math.floor((c.maxHp * c.passive.pctMaxHp) / 100)));
+    if (got > 0) ctx.notes.push(`Molten Core +${got}`);
+  }
   let doomed = false;
   for (const st of c.statuses) {
     if (st.turns === null) continue;
@@ -140,6 +150,18 @@ function stubbornChoice(actor: CombatantState, s: BattleState): Resolved | null 
     if (r) return r;
   }
   return null;
+}
+
+/** Static Build and Wellspring: every Nth auto-attack restores 1 SP. */
+function autoSpPassive(s: BattleState, ctx: TurnCtx, actor: CombatantState): void {
+  const p = actor.passive;
+  if (!ctx.auto || p?.type !== 'auto_sp' || actor.autos % p.every !== 0) return;
+  let who: CombatantState | undefined = actor;
+  if (p.who === 'ally') {
+    const pool = living(s, actor.side).filter((a) => !unlimitedSp(a) && a.sp < a.spMax);
+    who = pool.sort((a, b) => a.sp / a.spMax - b.sp / b.spMax || a.index - b.index)[0];
+  }
+  if (who && giveSp(who, 1)) ctx.notes.push(`${p.who === 'ally' ? 'Wellspring' : 'Static Build'}: ${who.name} +1 SP`);
 }
 
 function act(s: BattleState, actor: CombatantState, log: LogEvent[]): void {
@@ -214,6 +236,16 @@ function act(s: BattleState, actor: CombatantState, log: LogEvent[]): void {
   ev.action = choice.action;
   if (choice.index >= 0 && choice.habit) s.lastFired[actor.side] = { habit: { ...choice.habit }, actorId: actor.id };
 
+  // Spellpower: abilities are paid for up front; the auto-attack is free.
+  ctx.auto = choice.action === actor.auto;
+  if (ctx.auto) actor.autos += 1;
+  const paid = spend(actor, choice.action);
+  if (paid) ctx.notes.push(paid);
+  if (actor.passive?.type === 'ability_charge_refund' && isAbility(actor, choice.action)) {
+    ctx.chargeRefund += actor.passive.amount;
+    ctx.notes.push(`Tailwind +${actor.passive.amount} charge`);
+  }
+
   // Act.
   const move = isShared(choice.action) ? undefined : moveDef(choice.action);
   if (move && move.chargeTurns) {
@@ -222,6 +254,7 @@ function act(s: BattleState, actor: CombatantState, log: LogEvent[]): void {
   } else {
     ev.targetIds = performAction(s, ctx, actor, choice.action, choice.target, choice.targetIds);
   }
+  autoSpPassive(s, ctx, actor);
   finish(CHARGE_TO_ACT);
 }
 

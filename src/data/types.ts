@@ -28,7 +28,7 @@ export type ConditionId =
   | 'always' | 'self_hp_below' | 'ally_hp_below' | 'enemy_hp_below' | 'first_turn'
   | 'turn_multiple' | 'ally_fainted' | 'ally_has_status' | 'enemy_has_status'
   | 'self_no_status' | 'enemy_charging' | 'boss_present' | 'sunder_at_least'
-  | 'enemies_at_least' | 'enemies_in_row' | 'heard_signal';
+  | 'enemies_at_least' | 'enemies_in_row' | 'heard_signal' | 'self_sp_at_least';
 
 export type TargetId =
   | 'self' | 'nearest_enemy' | 'enemy_frontline' | 'enemy_backline' | 'lowest_hp_enemy'
@@ -82,9 +82,43 @@ export type MoveDef = {
   effects: MoveEffect[];
   /** Unlock stage (1–8) that must be reached before the move can be used. */
   stage: number;
+  /** Spellpower cost when used as an ability (auto-attacks are always free). See data/spellpower.ts. */
+  sp?: number;
 };
 
 export type BaseStats = { hp: number; atk: number; mag: number; def: number; spd: number };
+
+/**
+ * A species' own passive (DESIGN.md "Species passives"). Built from a small set
+ * of effect types so the simulator stays data-driven.
+ */
+export type PassiveEffect =
+  | { type: 'start_shield'; pctMaxHp: number }
+  | { type: 'start_status'; status: StatusId; turns: number }
+  | { type: 'ally_faint'; sp: number; charge: number }
+  | { type: 'shield_bonus'; pct: number }
+  | { type: 'regen'; pctMaxHp: number }
+  | { type: 'auto_status'; status: StatusId; chance: number }
+  | { type: 'sp_when_hit'; every: number }
+  | { type: 'status_immune'; status: StatusId }
+  | { type: 'bonus_vs_status'; status: StatusId; pct: number }
+  | { type: 'every_nth_auto'; n: number; mult: number }
+  | { type: 'boss_bonus'; pct: number }
+  | { type: 'kill_sp'; sp: number }
+  | { type: 'free_casts'; count: number }
+  | { type: 'last_stand'; belowPct: number; pct: number }
+  | { type: 'opening_charge'; amount: number }
+  | { type: 'ability_charge_refund'; amount: number }
+  | { type: 'auto_sp'; every: number; who: 'self' | 'ally' }
+  | { type: 'heal_bonus'; pct: number }
+  | { type: 'signal_sp'; perFight: number }
+  | { type: 'battle_start_sp'; sp: number }
+  | { type: 'damage_reduction'; pct: number }
+  | { type: 'auto_lifeline'; pct: number }
+  | { type: 'guardian_heal'; belowPct: number; power: number }
+  | { type: 'row_bonus'; row: number; pct: number };
+
+export type PassiveDef = { name: string; text: string; effect: PassiveEffect };
 
 export type SpeciesDef = {
   id: string;
@@ -98,7 +132,14 @@ export type SpeciesDef = {
   temperament: Temperament;
   instinct?: Habit;
   mind?: MindId;
+  /** Every move it knows, abilities and auto-attack. */
   moves: string[];
+  /** The free auto-attack (DESIGN.md "Auto-attacks, abilities and spellpower"); defaults to moves[0]. */
+  auto?: string;
+  /** Its own passive, on top of the sub-role passive. */
+  passive?: PassiveDef;
+  /** Spell capacity at level 1; defaults to the sub-role's. */
+  spellCap?: number;
   stats: BaseStats;
   /** Grid footprint; 1×1 unless set. */
   size?: { rows: number; cols: number };
@@ -143,6 +184,10 @@ export type CreatureInstance = {
   evolved?: boolean;
   /** Slots lost to Wild Habit extraction (the cap never drops below 2). */
   slotsLost?: number;
+  /** Spellpower carried in from an earlier fight; defaults to full. */
+  sp?: number;
+  /** Attunement ranks (each +1 spell capacity). */
+  attune?: number;
 };
 
 /** Rules that apply to a whole battle (Mythic affixes). */

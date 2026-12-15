@@ -6,8 +6,10 @@ import { FAMILIES } from '../../data/families';
 import { MAX_BOND, BOND_XP, MAX_LEVEL, xpToNext } from '../../data/progression';
 import { blueprint } from '../../data/registry';
 import { subRoleDef } from '../../data/roles';
+import { SPELLPOWER, autoMoveOf } from '../../data/spellpower';
+import { spellCapOf } from '../../sim/state';
 import {
-  assignStation, extractWildHabit, inParty, isScouting, release, releaseSeeds, stationDef, stationMembers, stationSlots, trainCost, trainLevel,
+  assignStation, attune, attuneCostOf, extractWildHabit, inParty, isScouting, release, releaseSeeds, stationDef, stationMembers, stationSlots, trainCost, trainLevel,
 } from '../../game/den';
 import { canEvolve, displayName, slotInfo } from '../../game/progression';
 import { conditionLabel, targetLabel, actionLabel } from '../../game/habitRules';
@@ -68,6 +70,13 @@ export function openCreatureCard(nav: Nav, uid: string): void {
       h('div', { class: 'stat-row' }, h('span', {}, `Bond ${c.bond}/${MAX_BOND}`), h('span', { class: 'muted small' }, bondNext === null ? 'Full Bond' : `${c.bondXp}/${bondNext} Bond XP`)),
       bar(bondNext === null ? 100 : (100 * c.bondXp) / bondNext, 'Bond'),
       h('p', { class: 'small' }, `${slots} habit slot${slots > 1 ? 's' : ''} now, up to ${cap} with full Bond${c.slotsLost ? ` (−${c.slotsLost} from extraction)` : ''}. Wins and the Bond Hearth raise Bond.`),
+      h('div', { class: 'stat-row' },
+        h('span', {}, `Spell capacity ${spellCapOf(c)}`),
+        h('span', { class: 'muted small' }, `Attunement ${c.attune ?? 0}/${SPELLPOWER.attuneMax}`)),
+      h('p', { class: 'small muted' }, `Auto-attack: ${actionLabel(autoMoveOf(sp))} (free). Abilities cost SP, which lasts the whole expedition.`),
+      sp.passive && h('div', { class: 'habit-card' },
+        h('strong', {}, `✦ ${sp.passive.name}`),
+        h('div', { class: 'small' }, sp.passive.text)),
       c.wildHabit && h('div', { class: 'habit-card wild' },
         h('strong', {}, '✧ Wild Habit'),
         h('div', { class: 'small' }, `${conditionLabel(c.wildHabit.condition, c.wildHabit.param)} → ${targetLabel(c.wildHabit.target)} → ${actionLabel(c.wildHabit.action)}`),
@@ -81,6 +90,13 @@ export function openCreatureCard(nav: Nav, uid: string): void {
       h('div', { class: 'controls wrap' },
         h('button', { class: 'primary', onclick: () => { close(); nav.edit(uid); } }, 'Edit habits'),
         canEvolve(c) && h('button', { class: 'primary', onclick: () => act(store.evolve(uid), `${evo?.name ?? 'It'} evolved!`) }, 'Evolve'),
+        (() => {
+          const cost = attuneCostOf(c);
+          return h('button', {
+            disabled: cost === null || st.tamer.seeds < cost,
+            onclick: () => act(errOf(attune(store.state, uid), store), 'Attuned: +1 spell capacity'),
+          }, cost === null ? 'Fully attuned' : `Attune +1 SC (${cost} Seeds)`);
+        })(),
         !party && h('button', {
           disabled: c.level >= MAX_LEVEL || st.tamer.seeds < trainCost(c),
           onclick: () => act(errOf(trainLevel(store.state, uid), store)),

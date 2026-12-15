@@ -207,6 +207,9 @@ button[aria-disabled='true'] { opacity: 0.55; }
 .hp-bar { height: 10px; border-radius: 5px; background: #141914; overflow: hidden; }
 .hp-fill { height: 100%; background: var(--accent); }
 .hp-fill.low { background: var(--bad); }
+.bars { display: grid; gap: 3px; }
+.sp-bar { height: 5px; border-radius: 3px; background: #141914; overflow: hidden; }
+.sp-fill { height: 100%; background: #9b8cf0; }
 .hp-list .small { text-align: right; }
 
 .end-card { margin: 10px 0; padding: 12px; border: 1px solid var(--accent); }

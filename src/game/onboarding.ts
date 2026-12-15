@@ -1,6 +1,7 @@
 // Onboarding: the starter pick, the scripted tutorial run and which coach tip
 // to show next. Tips are derived from the game state, so they need no timers.
 
+import { knownMoves } from '../data/spellpower';
 import {
   COMPANION, START_CELLS, START_LEVEL, STARTER_HABIT, STARTERS, TIPS, TUTORIAL_FIGHTS, type TipId,
 } from '../data/onboarding';
@@ -40,7 +41,7 @@ export function newGameWith(st: GameState, speciesId: string, now: number): Game
     lastSeenAt: now,
     roster: [starter, crag],
     party: [{ uid: 'c1', cell: { ...START_CELLS.starter } }, { uid: 'c2', cell: { ...START_CELLS.companion } }],
-    extraUnlocks: [...new Set([...st.extraUnlocks, ...sp.moves.filter((m) => moveDef(m))])].sort(),
+    extraUnlocks: [...new Set([...st.extraUnlocks, ...knownMoves(sp).filter((m) => moveDef(m))])].sort(),
     bestiary: { ...st.bestiary, [speciesId]: { seen: true, caught: true }, [COMPANION]: { seen: true, caught: true } },
     onboarding: { ...st.onboarding, starter: speciesId },
     nextId: Math.max(st.nextId, 3),

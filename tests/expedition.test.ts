@@ -161,7 +161,10 @@ describe('resolving encounters', () => {
   });
 
   it('a Veteran Behemoth run is cleared with the tank swap', () => {
-    let e = start({ difficulty: 'veteran' }, VETERAN_TRIO, 1);
+    // M8: the healer's Mends now cost SP for the whole run, so the trio is a level
+    // above the boss to arrive with enough left (10/10 seeds; 0/10 without the swap).
+    const trio = VETERAN_TRIO.map((p) => ({ ...p, level: 13, habits: p.speciesId === 'sporeling' ? [h('ally_hp_below', 'lowest_hp_ally', 'mend', 60)] : p.habits }));
+    let e = start({ difficulty: 'veteran' }, trio, 1);
     e = catchUp(e, T0 + 9 * 90_000).state;
     expect(e.completed).toBe(true);
     expect(e.results.at(-1)!.kind).toBe('boss');

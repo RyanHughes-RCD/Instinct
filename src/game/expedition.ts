@@ -11,7 +11,8 @@ import type { BattleRules, Cell, CreatureInstance } from '../data/types';
 import { runBattle, type BattleResult } from '../sim/battle';
 import { isCellFree } from '../sim/grid';
 import { hash, nextFloat, type RngState } from '../sim/rng';
-import { grow, speciesOf } from '../sim/state';
+import { grow, spellCapOf, speciesOf } from '../sim/state';
+import { SPELLPOWER } from '../data/spellpower';
 import { BOSS_XP_MULT, enemyXp } from '../data/progression';
 import { rollEncounterEgg, type EggRoll } from './wild';
 import type { ReplaySource } from './replay';
@@ -48,9 +49,13 @@ export type ExpeditionState = ExpeditionParams & {
   wipedOn?: number;
   /** Party HP going into the fight that wiped, so the wipe can be replayed. */
   wipeHp?: Record<string, number>;
+  /** Party SP going into the fight that wiped. */
+  wipeSp?: Record<string, number>;
   /** Progress cache: everything below can be rebuilt by replaying from the start. */
   resolved: number;
   hp: Record<string, number>;
+  /** Spellpower carried between encounters (DESIGN.md "Auto-attacks, abilities and spellpower"). Missing = full (older saves). */
+  sp?: Record<string, number>;
   seedsEarned: number;
   runsCompleted: number;
   completed: boolean;
@@ -114,6 +119,7 @@ export function startExpedition(
     encountersCleared: 0,
     resolved: 0,
     hp: fullHp(snap),
+    sp: fullSp(snap),
     seedsEarned: 0,
     runsCompleted: 0,
     completed: false,
@@ -121,6 +127,19 @@ export function startExpedition(
     affixId: weeklyAffix(params.difficulty, now)?.id ?? null,
     ...(tutorial ? { tutorial: true } : {}),
   };
+}
+
+export function fullSp(party: CreatureInstance[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of party) out[p.uid] = Math.max(0, spellCapOf(p));
+  return out;
+}
+
+/** SP going into the next encounter (full for a run started before spellpower existed). */
+export function spOf(e: Pick<ExpeditionState, 'sp' | 'partySnapshot'>, uid: string): number {
+  const p = e.partySnapshot.find((x) => x.uid === uid);
+  const cap = p ? Math.max(0, spellCapOf(p)) : 0;
+  return Math.min(cap, e.sp?.[uid] ?? cap);
 }
 
 export function fullHp(party: CreatureInstance[]): Record<string, number> {
@@ -233,7 +252,7 @@ export function planEncounter(e: ExpeditionState, index: number): EncounterPlan 
 
 /** The party as it stands before encounter `resolved`: fainted creatures stay out until a Rest stop. */
 export function currentParty(e: ExpeditionState): CreatureInstance[] {
-  return e.partySnapshot.filter((p) => (e.hp[p.uid] ?? 0) > 0).map((p) => ({ ...p, hp: e.hp[p.uid] }));
+  return e.partySnapshot.filter((p) => (e.hp[p.uid] ?? 0) > 0).map((p) => ({ ...p, hp: e.hp[p.uid], sp: spOf(e, p.uid) }));
 }
 
 export function battleFor(e: ExpeditionState, plan: EncounterPlan, frames = false): BattleResult {
@@ -244,7 +263,7 @@ export function battleFor(e: ExpeditionState, plan: EncounterPlan, frames = fals
 export function wipeBattle(e: ExpeditionState): { plan: EncounterPlan; result: BattleResult } | null {
   if (e.wipedOn === undefined || !e.wipeHp) return null;
   const plan = planEncounter(e, e.wipedOn);
-  return { plan, result: battleFor({ ...e, hp: e.wipeHp }, plan, true) };
+  return { plan, result: battleFor({ ...e, hp: e.wipeHp, sp: e.wipeSp ?? e.sp }, plan, true) };
 }
 
 /**
@@ -254,13 +273,14 @@ export function wipeBattle(e: ExpeditionState): { plan: EncounterPlan; result: B
 export function expeditionReplay(e: ExpeditionState, which: 'wipe' | 'current'): ReplaySource | null {
   const index = which === 'wipe' ? e.wipedOn : isOver(e) ? undefined : e.resolved;
   const hp = which === 'wipe' ? e.wipeHp : e.hp;
+  const sp = which === 'wipe' ? e.wipeSp ?? e.sp : e.sp;
   if (index === undefined || !hp) return null;
   const plan = planEncounter(e, index);
   if (plan.kind === 'rest') return null;
   const t = enemyType(e.type);
   return {
     title: `${t.name} · ${difficulty(e.difficulty).name} · ${encounterLabel(index)}`,
-    party: currentParty({ ...e, hp }),
+    party: currentParty({ ...e, hp, sp }),
     enemies: plan.enemies,
     seed: plan.seed,
     rules: plan.rules,
@@ -289,19 +309,28 @@ function seedsFor(plan: EncounterPlan): number {
 export function resolveNext(e: ExpeditionState): { state: ExpeditionState; result: EncounterResult } {
   if (isOver(e)) throw new Error('Expedition is over');
   const plan = planEncounter(e, e.resolved);
-  const next: ExpeditionState = { ...e, hp: { ...e.hp }, results: [...e.results] };
+  const next: ExpeditionState = { ...e, hp: { ...e.hp }, sp: { ...(e.sp ?? fullSp(e.partySnapshot)) }, results: [...e.results] };
+  const sp = next.sp!;
   let result: EncounterResult;
   if (plan.kind === 'rest') {
     for (const p of next.partySnapshot) {
       const max = maxHpOf(p);
       next.hp[p.uid] = Math.min(max, (next.hp[p.uid] ?? 0) + Math.floor((max * EXPEDITION.restHealPct) / 100));
+      const cap = Math.max(0, spellCapOf(p));
+      sp[p.uid] = Math.min(cap, spOf(e, p.uid) + Math.floor((cap * SPELLPOWER.restPct) / 100));
     }
     result = { index: plan.index, run: plan.run, slot: plan.slot, kind: 'rest', won: true, ticks: 0, seeds: 0, xp: 0, party: [] };
     next.encountersCleared += 1;
   } else {
     const r = battleFor(e, plan);
     const won = r.winner === 'player';
-    for (const c of r.finalState.combatants) if (c.side === 'player') next.hp[c.id] = c.alive ? c.hp : 0;
+    for (const c of r.finalState.combatants) {
+      if (c.side !== 'player') continue;
+      next.hp[c.id] = c.alive ? c.hp : 0;
+      // Fainted creatures keep the SP they had; standing ones get a little back after a win.
+      const back = won && c.alive ? SPELLPOWER.afterWin : 0;
+      sp[c.id] = Math.max(0, Math.min(c.spMax, c.sp + back));
+    }
     const seeds = won ? seedsFor(plan) : 0;
     const party = currentParty(e).map((p) => p.uid);
     result = { index: plan.index, run: plan.run, slot: plan.slot, kind: plan.kind, won, ticks: r.ticks, seeds, xp: won ? xpFor(plan) : 0, party };
@@ -316,12 +345,16 @@ export function resolveNext(e: ExpeditionState): { state: ExpeditionState; resul
     } else {
       next.wipedOn = plan.index;
       next.wipeHp = { ...e.hp };
+      next.wipeSp = { ...(e.sp ?? fullSp(e.partySnapshot)) };
     }
   }
   next.resolved += 1;
   if (result.won && plan.slot === EXPEDITION.bossSlot) {
     next.runsCompleted += 1;
-    if (next.autoRepeat) next.hp = fullHp(next.partySnapshot);
+    if (next.autoRepeat) {
+      next.hp = fullHp(next.partySnapshot);
+      next.sp = fullSp(next.partySnapshot);
+    }
     else next.completed = true;
   }
   next.results.push(result);

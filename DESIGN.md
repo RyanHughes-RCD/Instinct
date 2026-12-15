@@ -96,6 +96,48 @@ Statuses are unlocked gradually (see the Unlock track). Each lasts a set number 
 
 **Randomness.** All randomness uses a seeded PRNG (mulberry32 or similar) created from the battle seed. Never call `Math.random()` in the simulator.
 
+### Auto-attacks, abilities and spellpower (M8)
+
+Combat works like a WoW raid: **auto-attacks do most of the damage, and abilities are the cooldown-style moments you plan around.** The resource is **spellpower (SP)**, and it lasts the whole expedition, not one fight. Spending it on every trash pull leaves nothing for the boss; saving it for the right moment is the skill.
+
+**Auto-attack.** Every species has one auto-attack (its `auto` move, or its first move if `auto` isn't set). It costs nothing and is what a creature does on any turn where no habit fires. Auto-attacks follow the normal rules (melee reach, Back-row limits, Taunt redirects). Every support's auto-attack is ranged, so a Back-row healer still contributes.
+
+**Abilities.** Everything else a creature can do is an ability: its signature move(s) and the shared actions its role allows (Taunt, Shield, Interrupt, Cleanse). Abilities fire only through habits. Each has an SP cost:
+
+| Action | SP cost |
+| --- | --- |
+| Auto-attack; also an auto-attack aimed by a habit at another target | 0 |
+| Guard, Swap, Wait, Emit Signal | 0 |
+| Taunt, Shield, Interrupt, Cleanse | 1 |
+| Single-target signature (a heal, a status, a hit) | 1–2 |
+| Row, Column, Splash and All signatures | 3 |
+| Charged signatures (Inferno, Glacier Lance) | 3–4 |
+
+The exact cost lives on each move (`sp` in `moves.ts`). A habit whose ability costs more SP than the creature has is skipped, with the reason in the log (*"needs 3 SP, has 1"*), and the list falls through to the next habit, then to the auto-attack. Charged moves pay when they start, and an Interrupt doesn't refund.
+
+**Spell capacity (SC)** is a stat. It sets a creature's maximum SP:
+
+- **Base by sub-role:** Bulwark 6, Brawler 6, Warden 7, Striker 6, Caster 10, Skirmisher 6, Mender 16, Hexer 9, Tactician 9. Species may differ by ±2.
+- **Level:** +1 at levels 5, 10, 15, 20, 25 and 30.
+- **Attunement (Den, Seeds):** +1 per rank, 5 ranks, costing 150 × next rank Seeds. This is the upgrade knob for a creature you rely on.
+- **Gear (M9):** trinkets and some legendaries add SC.
+
+**Spending and replenishing over an expedition:**
+
+| When | SP |
+| --- | --- |
+| Expedition start, and each new auto-repeat run | Full |
+| After each won encounter | +1 to every standing creature |
+| Rest stop (encounter 4) | +50% of SC |
+| Abilities and passives that restore SP | See species passives (Driplet, Wispwick, Cogscarab, Stormote and others) |
+| A creature that faints | Keeps its SP; revived at the Rest stop with it |
+
+There is no SP regeneration inside a fight. **Enemies and bosses have unlimited SP**: their scripts are the threat, not their resources.
+
+**New condition:** `self_sp_at_least N` (*"My SP ≥ N"*, 1–10, unlocked at stage 1). It's how a player writes "only cast Inferno if I can still afford it on the boss", for example *boss\_present → boss → Inferno* above *self\_sp\_at\_least 6 → lowest\_hp\_enemy → Inferno*.
+
+**Why this shape:** the habit list stays the brain, but every habit now has a price. A good team keeps cheap utility (Taunt, Cleanse, Interrupt) ready, auto-attacks through trash and dumps its big abilities on the boss. A team that writes *always → Inferno* clears the first three fights fast and then has nothing left.
+
 ## Habit system
 
 A habit is **Condition → Target → Action**, and it reads like a raid instruction: *"When an ally drops below 25% HP, Taunt the enemy Frontline."* Each creature has an ordered list of habits, limited by its habit slots (2–6). When it acts, it checks habits top to bottom and performs the **first habit whose condition is true and whose target exists**. Skipped habits cost nothing.
@@ -132,6 +174,7 @@ type Habit = {
 | enemies\_at\_least | N or more enemies standing | 1–5 |
 | enemies\_in\_row | N or more enemies share a row | 2–4 |
 | heard\_signal | Signal S was emitted since my last turn | Signal |
+| self\_sp\_at\_least | My SP ≥ N (M8) | 1–10 |
 
 **Targets:**
 
@@ -167,7 +210,7 @@ When an action has a single-target shape but the target is a group, the action p
 | Cleanse | — | — | Yes |
 | Emit Signal | Yes | Yes | Yes |
 
-**Validation:** the editor greys out invalid combinations (a heal on an enemy target, Taunt on an ally, a melee move from the Back row). Conditions are evaluated against the battle state when the creature acts. If no habit fires, the creature uses its first move on nearest\_enemy, and the log notes `"no habit matched → default"`.
+**Validation:** the editor greys out invalid combinations (a heal on an enemy target, Taunt on an ally, a melee move from the Back row) and shows each ability's SP cost. Conditions are evaluated against the battle state when the creature acts. If no habit fires, the creature auto-attacks nearest\_enemy, and the log notes `"no habit matched → auto-attack"`.
 
 ### Unlock track
 
@@ -175,7 +218,7 @@ New mechanics arrive in a fixed order, so each one gets taught before the next. 
 
 | Stage | Unlocked by | Conditions | Targets | Actions and effects |
 | --- | --- | --- | --- | --- |
-| 1. Basics | Start | always, self\_hp\_below | self, nearest\_enemy | Damage moves, Guard |
+| 1. Basics | Start | always, self\_hp\_below, self\_sp\_at\_least | self, nearest\_enemy | Damage moves, Guard |
 | 2. Healing | Novice boss | ally\_hp\_below, first\_turn | lowest\_hp\_ally, lowest\_hp\_enemy | Heal moves, Swap |
 | 3. Threat | Veteran boss | enemy\_hp\_below, ally\_fainted | enemy\_frontline, last\_attacker | Taunt, Row and Column area shapes |
 | 4. Afflictions | Tamer rank 4 | enemy\_has\_status, ally\_has\_status | ally\_with\_status, highest\_threat\_enemy | Burned, Poisoned, Rooted, Cleanse |
@@ -278,6 +321,47 @@ Every creature has a **role and sub-role** (from Role design), an **element**, a
 | Hushfin | Deepborn | Tide | Hexer | 5 | Loyal | Mind: Reader | Mute Wave (Silenced), Ink Cloud |
 | Wispwick | Fae | Ember | Tactician | 6 | Loyal | — | Flicker (Radiant), Lantern Call (+30 charge to an ally) |
 | Echobat | Wildfang | Stone | Tactician | 6 | Loyal | Mind: Echo | Screech (Interrupt), Rally Cry (+15% ATK to allies, 2 turns) |
+
+### Species passives (M8)
+
+Every species has **one passive of its own**, on top of its sub-role passive. Sub-role passives say what job a creature does; species passives say what makes this one different from the others with the same job. They're built from a small set of effect types in data (`passive` on the species), so new species can mix them, but no two species share the same passive. Evolution keeps the passive.
+
+| Species | Passive | Effect |
+| --- | --- | --- |
+| Cragling | Bedrock | Starts each fight with Shield equal to 15% of max HP |
+| Bramblehorn | Bramble Coat | Starts each fight Thorned for 3 turns |
+| Ossuary Hound | Loyal Bones | When an ally faints, gains 2 SP and 40 charge |
+| Geodeshell | Crystal Lattice | Its Shields are 30% stronger |
+| Magmoss | Molten Core | Heals 3% of max HP at the start of each of its turns |
+| Kettlebrute | Scalding | Auto-attacks have a 25% chance to Burn |
+| Krakling | Ink Reserve | Every 4th hit it takes restores 1 SP |
+| Ribcrab | Calcified | Immune to Poisoned |
+| Moldmaw | Rot Feeder | +25% damage to Poisoned targets |
+| Pyrrhox | Wildfire | Every 3rd auto-attack deals ×1.6 damage |
+| Riptusk | Bloodwake | +15% damage to bosses |
+| Mimicrate | Hoarder | A killing blow restores 2 SP |
+| Emberwyrm | Kindled | Its first ability each fight costs no SP |
+| Grimskull | Spite | +25% damage while below 40% HP |
+| Mantiss | Ambush | Starts each fight with +60 charge |
+| Cindermite | Kindling | +25% damage to Burned targets |
+| Frostdrake | Frostbite | Auto-attacks have a 15% chance to Root |
+| Thunderwyvern | Tailwind | Using an ability refunds 30 charge |
+| Vertebrake | Spine Snap | Every 4th auto-attack deals ×2 damage |
+| Stormote | Static Build | Every 4th auto-attack restores 1 SP to itself |
+| Sporeling | Fertile | Its heals are 20% stronger |
+| Driplet | Wellspring | Every 3rd auto-attack restores 1 SP to the ally with the lowest SP % |
+| Thornvine | Nettles | Auto-attacks have a 20% chance to Poison |
+| Hushfin | Deep Calm | Immune to Silenced |
+| Wispwick | Lantern Oil | Its first 2 Signals each fight restore 1 SP to every other ally |
+| Echobat | Sonar | Immune to Stunned |
+| Cogscarab | Wind-Up | Gains 1 SP at the start of each fight |
+| Glowcap Snail | Thick Shell | Takes 10% less damage |
+| Lunamoth | Moon Dust | Auto-attacks heal the lowest-HP ally for 30% of the damage dealt |
+| Glassfly | Glare | Auto-attacks have a 10% chance to Stun |
+| Lunahare | Second Wind | Once per fight, when an ally drops below 30% HP, heals it (power 10) |
+| Kitsuneko | Foxfire Eyes | +20% damage to Back-row targets |
+
+The SP-restoring passives (Krakling, Mimicrate, Stormote, Driplet, Wispwick, Cogscarab, Ossuary Hound) are the "replenish with abilities" lever: a long run goes further with one of them in the party, which gives them a reason to be picked over a stronger-looking creature.
 
 **Starting party:** the player picks one starter: Emberwyrm (Caster), Sporeling (Mender) or Mantiss (Skirmisher). Cragling (Bulwark) joins after the tutorial fight, giving the classic 2-creature start of one tank plus one choice.
 
@@ -479,6 +563,58 @@ Every boss tests one raid skill, and the fix is always a habit the player can wr
 
 At Heroic and Mythic, each boss gains a second mechanic borrowed from another type (for example, the Behemoth also silences on turn 6), so the party needs two answers at once.
 
+## Gear and runes (M9)
+
+Loot is the second team-building puzzle: the party is small, drops are random, and **deciding who gets what** is a real choice, like a raid deciding who gets the trinket.
+
+**Three gear slots per creature:**
+
+| Slot | Main stats (random rolls) | Notes |
+| --- | --- | --- |
+| Weapon | ATK or MAG, plus one secondary | The only slot with an auto-attack bonus (+% auto-attack damage) |
+| Armor | HP or DEF, plus one secondary | Tanks get the most from it |
+| Trinket | SPD or Spell capacity, plus one secondary | The main way to add SC besides Attunement |
+
+**Rarity and rolls:** Common (1 stat), Uncommon (2), Rare (3 and one rune socket), Legendary (3, a socket and a unique effect). Stat values scale with item level, which follows the enemy level of the fight that dropped it. Gear has no role lock, so any creature can wear anything, but many rolls only help some creatures (MAG on a physical attacker is wasted). That makes handing out drops a decision.
+
+**Legendaries change how a creature plays**, never just add numbers. Each one is tuned to a sub-role or a mechanic, so the right owner matters. Examples:
+
+- *Tidecaller's Shell* (armor): Taunt also restores 1 SP. A tank that taunts often stops running dry.
+- *Ember Heart* (trinket): charged abilities cost 1 less SP. Best on Emberwyrm or Frostdrake.
+- *Fang of the Pack* (weapon): auto-attacks hit a Splash at 40%. Turns a Striker into a Swarm answer.
+- *Choirstone* (trinket): Signals also give the listener +10 charge.
+
+**Runes** socket into one of a creature's **abilities** (not its auto-attack). A Rare or Legendary item adds one rune socket; the creature can then rune that many of its abilities. Runes drop on their own and can be moved freely between creatures.
+
+| Rune | Effect on the socketed ability |
+| --- | --- |
+| Thrift | −1 SP cost (minimum 1) |
+| Echo | 25% chance to fire again at half power for free |
+| Spread | Single-target becomes Splash at 60% |
+| Linger | Statuses it applies last +1 turn |
+| Haste | Refunds 30 charge |
+| Siphon | Heals the caster for 15% of the damage dealt |
+
+**Sources:** 15% gear chance per won encounter, a guaranteed item from every boss (Rare or better at Heroic and Mythic), runes from boss chests and scouting, and the gear banner (see Banners). Duplicates and unwanted items salvage into **Dust**, used to reroll one stat line or upgrade an item's level.
+
+**UI:** a Loot tab inside the Den shows unassigned items. Tapping one shows a compare view against every party member's current item in that slot, with a green or red arrow per stat, so the "who gets it" decision is quick on a phone.
+
+## Banners and pulls (M10)
+
+Two banners share one earned currency, **Moonstones**. There is no way to buy Moonstones; they come only from play, so saving up for a big pull is part of the loop.
+
+| Banner | What a pull gives | Rates | Pity |
+| --- | --- | --- | --- |
+| Creature banner | A creature egg (hatches at catch-up level, Bond 1) | Common 70% · Rare 25% · Epic 5%; the week's featured Epic is half of the Epic rate | Guaranteed Epic by pull 60; the first Epic after a non-featured one is the featured one |
+| Gear banner | A gear item or rune | Uncommon 60% · Rare 32% · Legendary 8% (featured Legendary half of that) | Guaranteed Legendary by pull 40 |
+
+- **Cost:** 1 pull = 100 Moonstones; a 10-pull = 900 Moonstones and guarantees at least one Rare. The discount and the guarantee are why players save.
+- **Earning:** first boss clear per difficulty (300 / 500 / 800 / 1,200), any boss kill (20–60 by difficulty), weekly bounties (150 each), bestiary first catch (50), species mastery stars (100), Endless Spire records (25 per new floor).
+- **Featured rotation:** each banner features one Epic creature or one Legendary per week, shown on the Map next to the weekly affix. Pity counters carry over between weeks, so saving never wastes progress.
+- **Duplicates:** a duplicate creature can be kept as a second copy, or released for **Essence**, which pays for Attunement ranks in place of Seeds. Duplicate gear salvages for Dust.
+- **Rarity rule still holds:** pulled creatures follow the same stat budget as caught ones. An Epic from a banner is more interesting, not stronger, so banners speed up variety rather than selling power.
+- **Wild catching stays** the main source of Commons and Rares; banners are where most players first get Epics and Legendaries.
+
 ## The Den: the hub
 
 The Den is a cozy pixel-art grotto where every creature that isn't deployed lives. Because the party is capped at 5 and the collection grows to dozens, the Den is where most creatures spend their time. It needs to feel alive and give benched creatures something useful to do.
@@ -558,7 +694,7 @@ There are three progression tracks: creature level, creature Bond and tamer rank
 | 9 | All 4 Signals |
 | 10 | Party of 5 (also needs a Mythic boss clear) |
 
-**Seeds** come from encounters (10 + 2 × enemy level each), bosses (×5) and scouting. They are spent on the Unlock Shop (param upgrades and a few early unlocks), Den station and capacity upgrades, hatching eggs, and training (1 level for a benched creature at 50 × its level).
+**Seeds** come from encounters (10 + 2 × enemy level each), bosses (×5) and scouting. They are spent on the Unlock Shop (param upgrades and a few early unlocks), Den station and capacity upgrades, hatching eggs, training (1 level for a benched creature at 50 × its level) and Attunement (+1 spell capacity, 150 × next rank). **Moonstones** (M10) are a second, scarcer currency used only for banner pulls.
 
 **Onboarding curve:**
 
@@ -719,6 +855,14 @@ Build in this order. Each milestone ends with a deployed, playable build on GitH
    - Done when: a fresh save reaches party size 3 in about 1–2 hours of mixed active and idle play, and owns at least 8 creatures by then.
 6. **M6 — Polish.**
    - Pixel sprites for all species, enemies and bosses; simple sound effects; a PWA manifest so the app can be added to the home screen; a balance pass across all difficulties.
+7. **M7 — More species.** 16 more species (32 total); see DECISIONS.md.
+8. **M8 — Auto-attacks, spellpower and species passives.**
+   - Every species has a free auto-attack; abilities cost SP; SP lasts the whole expedition with the replenish rules above; spell capacity grows with level and Attunement.
+   - All 32 species have their passive from the table. The `self_sp_at_least` condition.
+   - UI: SP bars in battle and on the Expedition screen, SP costs in the Habit Editor, SC and passive on the creature card, Attunement in the Den.
+   - Done when: across the balance kit, a party that writes *always → signature* reaches the boss about as often as the same party that saves SP, but loses it far more often; and the existing balance targets still hold.
+9. **M9 — Gear and runes.** Drops, three slots, random rolls, Legendaries, rune sockets, salvage and Dust, the Loot compare view. Done when: a player can see a drop, compare it across the party and equip it in under 10 seconds on a phone.
+10. **M10 — Banners.** Moonstones, both banners, pity, 10-pulls, weekly featured rotation, duplicates to Essence. Done when: a fresh save can afford its first 10-pull in about a week of normal play without spending anything.
 
 ## Out of scope for the MVP
 
@@ -729,5 +873,5 @@ These ideas are deliberately left out of the first build. Keep the code open to 
 - **Async PvP ghost ladder:** upload a party and its habits for others to fight. It needs a backend. Because the sim is deterministic, only party data and seeds need storing.
 - **OR and NOT compound conditions**, and habits with more than two conditions.
 - **Party sizes above 5 or grids larger than 3×4.** These caps are permanent design limits, not just MVP limits.
-- **Monetization.** If it's ever added, sell cosmetics, Den decorations or extra preset slots, never unlocks or power.
+- **Monetization.** If it's ever added, sell cosmetics, Den decorations or extra preset slots, never unlocks, power or Moonstones.
 - **Native mobile builds** (a Capacitor wrapper for iOS/Android) after the PWA proves the game is fun.

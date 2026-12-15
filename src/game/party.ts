@@ -1,5 +1,6 @@
 // Party placement rules for the grid editor. Pure functions over plain data.
 
+import { autoMoveOf, knownMoves } from '../data/spellpower';
 import { moveDef } from '../data/moves';
 import { blueprint } from '../data/registry';
 import type { Cell, CreatureInstance } from '../data/types';
@@ -67,9 +68,10 @@ export function partyWarnings(party: PartySlot[], roster: OwnedCreature[], u: Un
     const c = roster.find((r) => r.uid === p.uid)!;
     const sp = blueprint(c.speciesId);
     if (p.cell.row === GRID_ROWS - 1) {
-      const moves = sp.moves.map((id) => moveDef(id)!);
+      const moves = knownMoves(sp).map((id) => moveDef(id)!);
       const usable = moves.some((m) => m.range === 'ranged');
       if (!usable) out.push(`${sp.name} is in the Back row but only has melee moves`);
+      else if (moveDef(autoMoveOf(sp))?.range === 'melee') out.push(`${sp.name}'s auto-attack is melee, so it can't auto-attack from the Back row`);
     }
     const bad = c.habits.filter((h) => h.enabled && validateHabit(c.speciesId, p.cell, h, u).length > 0).length;
     if (bad) out.push(`${sp.name} has ${bad} habit${bad > 1 ? 's' : ''} that can't fire here`);

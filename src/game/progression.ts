@@ -139,6 +139,7 @@ export function slotInfo(c: OwnedCreature): { slots: number; cap: number } {
 function instanceBase(c: OwnedCreature): Omit<CreatureInstance, 'cell'> {
   return {
     uid: c.uid, speciesId: c.speciesId, level: c.level, bond: c.bond, evolved: c.evolved, slotsLost: c.slotsLost,
+    ...(c.attune ? { attune: c.attune } : {}),
     habits: [],
   };
 }
