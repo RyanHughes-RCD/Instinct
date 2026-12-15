@@ -341,3 +341,45 @@ button.danger { border-color: rgba(224,122,95,0.6); color: #f0b0a0; }
 @media (prefers-reduced-motion: reduce) { .wanderer, .den-fire { animation: none; } }
 .token-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .den-empty { position: absolute; left: 12px; top: 10px; }
+
+/* ---- M9 loot */
+:root { --r-common: #b8bfb2; --r-uncommon: #7fc97a; --r-rare: #6fa8e8; --r-legendary: #e8a94f; }
+.rarity { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+.rarity.r-common { color: var(--r-common); } .rarity.r-uncommon { color: var(--r-uncommon); }
+.rarity.r-rare { color: var(--r-rare); } .rarity.r-legendary, .rarity.r-epic { color: var(--r-legendary); }
+.badge.new { margin-left: 6px; background: var(--accent); color: #142012; border-color: var(--accent); font-size: 10px; padding: 1px 6px; }
+.loot .station-head, .banners .station-head { margin: 12px 0 6px; }
+.items, .compare, .pulls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.item-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; text-align: left; justify-content: flex-start; border-left: 4px solid var(--r-common); }
+.item-row.r-uncommon, .gear-slot.r-uncommon { border-left-color: var(--r-uncommon); }
+.item-row.r-rare, .gear-slot.r-rare { border-left-color: var(--r-rare); }
+.item-row.r-legendary, .gear-slot.r-legendary { border-left-color: var(--r-legendary); }
+.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-lines { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); }
+.item-lines .main-line { color: var(--text); font-weight: 600; }
+.slot-icon { font-size: 22px; width: 28px; text-align: center; }
+.slot-icon.big { font-size: 34px; width: 44px; }
+.item-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.habit-card.legendary { border-color: var(--r-legendary); }
+.compare li { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border-radius: var(--radius); padding: 6px 8px; }
+.compare li.best { outline: 1px solid var(--accent); }
+.compare-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.deltas { display: flex; flex-wrap: wrap; gap: 3px 8px; font-size: 12px; }
+.delta.up { color: var(--accent); } .delta.down { color: var(--bad); } .delta.wasted { color: var(--muted); text-decoration: line-through; }
+.reroll { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.gear-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gear-slot { flex-direction: column; min-height: 58px; gap: 2px; border-left: 4px solid var(--r-common); padding: 4px; }
+.gear-slot .small { overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
+.gear-slot.empty { border-left-color: var(--line); color: var(--muted); }
+.gear-section { margin: 8px 0; }
+.rune-chip .badge.new { margin-left: 4px; }
+/* ---- M10 banners */
+.moon-head { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 0 2px; }
+.moonstones { color: #c9b8f0; font-size: 18px; }
+.banner-card { margin: 10px 0; }
+.featured { display: flex; gap: 10px; align-items: center; }
+.pulls li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel-2); border-radius: var(--radius); border-left: 4px solid var(--r-common); }
+.pulls li > span:nth-child(2) { flex: 1; }
+.pulls li.r-rare { border-left-color: var(--r-rare); } .pulls li.r-epic, .pulls li.r-legendary { border-left-color: var(--r-legendary); }
+.pulls li.r-uncommon { border-left-color: var(--r-uncommon); }
+.den .screen-head .segs .seg { min-height: 36px; font-size: 13px; }

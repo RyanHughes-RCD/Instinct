@@ -350,3 +350,63 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - The kit's habit library was rewritten for the new rules: answers and emergencies cost SP, everything else is a free auto-attack aimed with a habit. Brutes' recommended fifth creature is now a second healer (Driplet), matching DESIGN.md's "healers" for Brutes.
 - New test: at Heroic, the saving team clears 32/32 while a greedy team (always → signature, heal at 90%) clears 10/32 despite reaching the boss in every run.
 - Tests changed on purpose: the stage-1 condition list includes `self_sp_at_least`; the default note says auto-attack; the Warded test ignores Bedrock's own starting shield; the Stun test puts the Hexer on the enemy side (unlimited SP) so it tests the status, not the SP; the Veteran Behemoth expedition and its replay use level 13 with Mend at 60% (10/10 clears with the swap, 10/10 boss wipes without). The Brute pair practice enemies are level 14 so the default layout still loses.
+
+## Milestone 9 (gear and runes)
+
+**Items**
+- Three slots. Weapon main ATK or MAG, secondaries from HP/DEF/SPD/auto. Armor main HP or DEF, secondaries from ATK/MAG/SPD/SC. Trinket main SPD or SC, secondaries from HP/ATK/MAG/DEF. A secondary line is worth 60% of a main line. Each line rolls 80–120%.
+- A line's value is `(base + perLevel × item level)`, flat: about +1 ATK per 4 levels and +1 SC per 25 levels. Gear is a bonus, not a second stat budget, so the M1 checks and the balance kit (which wear no gear) keep their meaning. Item level is the encounter's enemy level, capped at 30.
+- Sources: 15% item chance after a won fight (Common 55 / Uncommon 32 / Rare 11 / Legendary 2). Bosses always drop one: Uncommon 45 / Rare 45 / Legendary 10, or Rare 70 / Legendary 30 at Heroic and Mythic. Bosses also drop a rune 50% of the time. Scouting trips bring a rune 30% of the time, from their own RNG stream, so existing trips roll the same eggs.
+- Loot rolls come from their own hash of the expedition seed (`seed ^ 0x6ea7d20b`, encounter index). Battles and eggs are unchanged, and so are replays.
+- Inventory caps: 60 items and 30 runes. Past the cap, the weakest items, or the oldest runes, salvage themselves for Dust instead of being lost silently.
+
+**Runes and Legendaries**
+- One rune socket per equipped Rare or Legendary, so 0–3 per creature. A rune goes into an ability, never the auto-attack, one per ability. Losing a socket (unequip, or swapping to a lower rarity) returns the extra runes to the inventory.
+- Rune numbers:
+  - Thrift: −1 SP, minimum 1.
+  - Echo: 25% chance to re-fire at half power; an echo can't echo.
+  - Spread: a single-target ability hits a Splash.
+  - Linger: statuses it applies last +1 turn.
+  - Haste: +30 charge after use.
+  - Siphon: heals 15% of the damage dealt.
+- Nine Legendaries, three per slot (`data/gear.ts`). Each is a small rule change that fits a playstyle, rather than a big stat stick, in line with "more interesting, not stronger".
+- Gear and runes ride in `CreatureInstance.gear` as a summed loadout, so the sim stays pure and the expedition snapshot carries it. The snapshot refreshes gear between auto-repeat runs, like levels. A run in progress keeps the gear it started with.
+
+**Dust**
+- Salvage pays Common 5 / Uncommon 10 / Rare 25 / Legendary 60, and 15 per rune.
+- Upgrade: +3 item levels for 20 + 2 × level Dust.
+- Reroll one line: 30 Dust. The main line keeps its stat kind (ATK or MAG on a weapon) and rolls again. A secondary always becomes a different stat when one is free. Rerolls are deterministic, hashed from the item id and the save's id counter.
+- An item can be upgraded or rerolled while worn.
+
+**Compare view**
+- Tapping an item lists every party member, sorted by a rough usefulness score (SC and SPD weigh most). Each row shows ▲/▼ per stat against what that creature wears now. Stats a creature can't use are struck through as "(unused)": ATK on a creature with no physical moves, or MAG on one with no elemental or healing moves. The best row gets the primary Equip button.
+- "Show benched creatures too" extends the list to the whole roster.
+- Acceptance: Den → Loot → item → Equip is 4 taps, about 0.4 s of app time in Playwright at 390×844, well under the 10-second target.
+- Releasing a creature returns its gear and runes to the inventory.
+
+**Save**
+- Version 3. Adds `loot` (items, runes, Dust) and `banners` (M10), and creatures may carry `gear` and `runes`. The v2 → v3 migration adds an empty inventory and fresh banners; everything else is unchanged. Gear, runes and banner state are validated on load.
+
+## Milestone 10 (banners)
+
+- **The economy is tuned down from DESIGN.md's earning table.** As written (300/500/800/1,200 first clears, 20–60 per boss kill uncapped, 50 per first catch), a fresh save affords a 10-pull on day one: auto-repeat kills about 4 bosses an hour and keeps going offline. The milestone's acceptance is "about a week", so the amounts are:
+  - First clears: 100 / 150 / 250 / 400.
+  - Boss kills pay 10 / 25 / 40 / 60 for the first 3 kills per difficulty each day (real-time days).
+  - A first catch pays 25.
+  - `npm run economy` plays the progression bot for a week: two 30-minute sessions a day, with the run on auto-repeat in between. Every starter reaches 900 on day 6, and `tests/economy.test.ts` keeps it within days 4–8. The bot never tries Heroic, so a player who pushes on gets there a day or so sooner.
+- **Not yet in the game:** weekly bounties, mastery stars and Endless Spire records, so they pay nothing. Their DESIGN.md amounts (150 / 100 / 25) should be revisited when they land, because they will speed the curve up.
+- **Pulls are deterministic.** Each pull's roll is hashed from the save's `createdAt` and that banner's pull count, so reloading doesn't reroll.
+  - The 10-pull guarantee forces the tenth pull to Rare or better if the first nine had none.
+  - Pity is "the Nth pull without the top rarity is the top rarity": 60 for creature Epics, 40 for gear Legendaries. It carries over between weeks.
+- **Creature banner:** the pool is every catchable species (bosses and evolved forms excluded).
+  - An Epic is the featured one half the time.
+  - After a non-featured Epic, the next Epic is the featured one (`guaranteeFeatured`).
+  - A pulled creature arrives as an egg (`from: 'banner'`, level 1, so it hatches at the usual catch-up level). If the nest is full, it is sold for Seeds like any extra egg; the results sheet says so.
+- **Gear banner:**
+  - Uncommon 60 / Rare 32 / Legendary 8, with the featured Legendary half of the Legendaries. DESIGN.md has no "after a non-featured one" rule for gear, so there isn't one.
+  - A quarter of Uncommon results are a rune instead of an item ("a gear item or rune").
+  - Items come at the level of your highest creature.
+- **The weekly featured picks** (one Epic, one Legendary) come from the week number, the same week the affix uses. They show on the Map's boss card and on the Banners screen, with a countdown to the next rotation.
+- **Essence:** releasing a creature pays Essence when you own another of the same species: Common 10, Rare 25, Epic 60. It still pays its Seeds as well. Attunement costs 15 × the next rank in Essence, as an alternative to 150 × the next rank in Seeds.
+- **UI:** the Den has three sub-tabs: Den, Loot (with a "New" count) and Banners. The away summary lists new loot, Legendaries by name, and Moonstones earned.
+- **Dev tools:** the Tamer → Dev tools panel has a "Gear + Moonstones" button (6 items, 3 runes, 200 Dust, 2,000 Moonstones) for trying these screens in the sandbox.

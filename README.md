@@ -11,6 +11,7 @@ npm test           # Vitest: determinism, budget, habits, grid, sim rules, exped
 npm run progression -- mantiss   # what the progression bot does in its first hours (starter optional)
 npm run behemoth   # headless Behemoth fight; add --log for the full log, or a seed
 npm run balance    # clear rates for every difficulty and enemy type (add a run count)
+npm run economy -- mantiss   # Moonstones a fresh save earns per day in its first week (M10)
 npm run sprites    # rebuild public/sprites/*.png (plus shiny variants) and the app icons from art/sprites/
 npm run build      # typecheck + production build to dist/
 ```

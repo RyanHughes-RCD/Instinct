@@ -8,7 +8,7 @@ import { actionLabel } from '../../game/habitRules';
 import { RANK_MILESTONES, STAGE_REQUIREMENTS } from '../../data/progression';
 import { blueprint } from '../../data/registry';
 import { SHOP_ITEMS, UNLOCK_STAGES } from '../../data/unlocks';
-import { devAddSeeds, devClear, devRankUp, sandboxState } from '../../game/dev';
+import { devAddSeeds, devClear, devLoot, devRankUp, sandboxState } from '../../game/dev';
 import { rankProgress, shopOpen } from '../../game/progression';
 import { exportSave, fromSave, importSave, toSave } from '../../game/save';
 import { setSound, soundOn } from '../sound';
@@ -164,6 +164,7 @@ export function tamerScreen(nav: Nav): HTMLElement {
         h('button', { onclick: () => apply((s) => devClear(s, 'novice')) }, 'Clear Novice'),
         h('button', { onclick: () => apply((s) => devClear(s, 'veteran')) }, 'Clear Veteran'),
         h('button', { onclick: () => apply((s) => devClear(s, 'heroic')) }, 'Clear Heroic'),
+        h('button', { onclick: () => apply(devLoot) }, 'Gear + Moonstones'),
         h('button', { onclick: () => confirm('Replace your game with the sandbox (every species at level 12)?') && store.load(sandboxState(nav.now())) }, 'Load sandbox'),
         h('a', { class: 'btn', href: '#debug' }, 'Sim debug page'),
       ),

@@ -17,6 +17,9 @@ import { openCreatureCard } from '../components/creatureCard';
 import { openSheet } from '../components/sheet';
 import { h, nodes, toast } from '../dom';
 import type { Nav } from '../nav';
+import { freshCount } from '../../game/loot';
+import { bannersPanel } from './banners';
+import { denView, lootPanel } from './loot';
 
 // Filters survive re-renders but aren't saved.
 const filter: { role: RoleId | null; family: string | null; element: ElementId | null } = { role: null, family: null, element: null };
@@ -177,10 +180,20 @@ export function denScreen(nav: Nav): HTMLElement {
     h('button', { class: 'chip', role: 'radio', 'aria-checked': String(cur === v), onclick: () => { set(cur === v ? null : v); nav.rerender(); } }, label);
   const cost = capacityCost(st);
 
+  const fresh = freshCount(st);
+  const subTab = (id: typeof denView.tab, label: string) => h('button', {
+    class: 'seg', 'aria-pressed': String(denView.tab === id), onclick: () => { denView.tab = id; nav.rerender(); },
+  }, label);
+  const head = h('header', { class: 'screen-head' }, h('h1', {}, 'Den'),
+    h('div', { class: 'segs', role: 'group', 'aria-label': 'Den view' },
+      subTab('den', 'Den'), subTab('loot', fresh ? `Loot (${fresh})` : 'Loot'), subTab('banners', 'Banners')));
+  if (denView.tab === 'loot') return h('section', { class: 'screen den' }, head, lootPanel(nav));
+  if (denView.tab === 'banners') return h('section', { class: 'screen den' }, head, bannersPanel(nav));
   return h(
     'section',
     { class: 'screen den' },
-    h('header', { class: 'screen-head' }, h('h1', {}, 'Den'), h('span', { class: 'muted small' }, `${st.tamer.seeds} Seeds · ${st.roster.length}/${st.den.capacity} creatures`)),
+    head,
+    h('p', { class: 'muted small' }, `${st.tamer.seeds} Seeds · ${st.roster.length}/${st.den.capacity} creatures`),
     scene,
     h('div', { class: 'panel station' },
       stationHead('hatchery', hatching.length),

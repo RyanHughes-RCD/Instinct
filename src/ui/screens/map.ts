@@ -6,6 +6,10 @@ import { partyCap, weeklyAffix } from '../../game/expedition';
 import { difficultyLock } from '../../game/progression';
 import { h, toast } from '../dom';
 import type { Nav } from '../nav';
+import { MOONSTONES } from '../../data/banners';
+import { legendaryDef } from '../../data/gear';
+import { featured } from '../../game/banners';
+import { denView } from './loot';
 
 // Picker state survives re-renders but isn't saved.
 const pick: { type: EnemyTypeId; difficulty: DifficultyId; duo: boolean; autoRepeat: boolean } = {
@@ -84,7 +88,14 @@ export function mapScreen(nav: Nav): HTMLElement {
       h('p', {}, h('span', { class: 'muted' }, 'Answer: '), t.bossAnswer),
       d.heroicMechanics && h('p', {}, h('span', { class: 'muted' }, 'Heroic: '), t.heroicMechanic),
       affix && h('p', {}, h('span', { class: 'muted' }, 'This week: '), h('strong', {}, affix.name), ` · ${affix.description}`),
-      h('p', { class: 'muted small' }, `Rewards: ${t.rewards} · first clear: ${d.firstClear}${clears.includes(pick.difficulty) ? ' (cleared)' : ''}`),
+      h('p', { class: 'muted small' }, `Rewards: ${t.rewards} · first clear: ${d.firstClear}${clears.includes(pick.difficulty) ? ' (cleared)' : ''}` +
+        ` · Moonstones: ${clears.includes(pick.difficulty) ? '' : `${MOONSTONES.firstClear[pick.difficulty]} first clear, `}${MOONSTONES.dailyBoss[pick.difficulty]} per boss kill (${MOONSTONES.dailyBossKills} a day)`),
+      (() => {
+        const f = featured(nav.now());
+        return h('p', { class: 'small' }, h('span', { class: 'muted' }, 'Banners this week: '),
+          h('strong', {}, `★ ${blueprint(f.epic).name}`), ' · ', h('strong', {}, `★ ${legendaryDef(f.legendary).name}`), ' ',
+          h('button', { class: 'small-btn', onclick: () => { denView.tab = 'banners'; nav.go('den'); } }, `☾ ${st.banners.moonstones}`));
+      })(),
     ),
     h(
       'div',

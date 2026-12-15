@@ -7,6 +7,8 @@ import { refreshUnlocks } from './den';
 import { addTamerXp } from './progression';
 import { startingParty, startingRoster } from './roster';
 import { initialState, type GameState } from './store';
+import { addLoot, rollItem, rollRune } from './loot';
+import { grantMoonstones } from './banners';
 
 /** Rank 6 with Novice, Veteran and Heroic cleared: stage 7, party 3, 3×4 grid. */
 export function sandboxState(now = 0): GameState {
@@ -44,4 +46,13 @@ export function devClear(st: GameState, upTo: 'novice' | 'veteran' | 'heroic' | 
   const bossClears = { ...st.bossClears };
   for (const b of bosses) bossClears[b] = [...new Set([...(bossClears[b] ?? []), ...list])];
   return refreshUnlocks({ ...st, bossClears });
+}
+
+/** Dev: a handful of gear, runes, Dust and Moonstones to try the Loot and Banners screens with. */
+export function devLoot(st: GameState): GameState {
+  const r = { rng: 0x5eed };
+  const rarities = ['common', 'uncommon', 'uncommon', 'rare', 'rare', 'legendary'] as const;
+  const items = rarities.map((rarity) => rollItem(r, rarity, 12));
+  const next = addLoot(st, { items, runes: [rollRune(r), rollRune(r), rollRune(r)] }).state;
+  return grantMoonstones({ ...next, loot: { ...next.loot, dust: next.loot.dust + 200 } }, 2000);
 }
