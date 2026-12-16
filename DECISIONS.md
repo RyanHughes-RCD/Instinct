@@ -459,6 +459,12 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - **Saves:** no version bump. An in-progress auto-repeat run from an older save keeps its seed; laps after the first now follow the climb rules.
 
 
+## Run results splash
+
+- **When:** a run ends (a wipe, or a run without auto-repeat beating its boss) while the player is away, and catching up on the next launch (or on coming back to the tab) is what resolves it. It shows after the landing splash, in place of the "While you were away" sheet. A run that ends while the player is watching gets no splash; the live view already shows it.
+- **What:** the dungeon's scene with "Run over" or "Victory!", where it ended and how long they were away; each party member with their level before and after and an XP bar; rooms cleared, laps (climbs only) and Seeds for the whole run; tamer rank with its progress bar; one-liners for first clears, unlocks, Moonstones, eggs and hatches; and every piece of gear and every rune found, best first. Buttons: Replay wipe, Open loot (Den → Loot) and Continue.
+- **Scope of the numbers:** rooms, laps and Seeds are for the whole run (from the expedition). Level ups and loot are what happened while away, which for an overnight run is nearly all of it. The away summary now carries the found items themselves and each creature's starting level for this. No save change.
+
 ## Dual-rarity eggs
 
 - **Why:** the user asked for eggs to drop in random rarity combos: one rarity is the level it hatches at, the other the rarity of the creature, and every egg is a random pull that can hold any tier, skewed by the egg's rarity. They chose to hide the creature until it hatches.

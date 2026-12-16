@@ -11,6 +11,8 @@ import { Saver, loadGame } from '../game/persistence';
 import { Store, type ProgressSummary } from '../game/store';
 import { openSheet } from './components/sheet';
 import { showSplash } from './splash';
+import { showResults } from './results';
+import { runEnded } from '../game/results';
 import { h, toast } from './dom';
 import type { Nav, Tab } from './nav';
 import { expeditionScreen, runFight } from './screens/expedition';
@@ -236,7 +238,9 @@ export function mountApp(root: HTMLElement): void {
     const due = e && !isOver(e) ? dueCount(e, Date.now()) - e.resolved : 0;
     const run = () => {
       const s = store.tick(Date.now());
-      if (fromAway && awayMs >= SUMMARY_AFTER_MS && hasNews(s)) showSummary(nav, s);
+      // A run that ended while the player was away gets the full results splash.
+      if (fromAway && runEnded(s)) showResults(nav, s);
+      else if (fromAway && awayMs >= SUMMARY_AFTER_MS && hasNews(s)) showSummary(nav, s);
       else if (s.hatched.length) toast(s.hatched.map((x) => `${x.name} hatched!`).join(' '));
       else if (s.ranksGained) toast(`Tamer rank ${s.rank}!`);
       if (s.hatched.length) playSfx('hatch');
