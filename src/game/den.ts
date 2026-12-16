@@ -23,7 +23,8 @@ import { MOONSTONES } from '../data/banners';
 import { grantMoonstones, releaseEssence } from './banners';
 import { defaultHabits, newCreature, type OwnedCreature } from './roster';
 import type { GameState } from './store';
-import { rollWild, type Egg, type EggRoll } from './wild';
+import { eggHidden, rollWild, type Egg, type EggRoll } from './wild';
+import { HATCH_RARITY_SHARE } from '../data/wild';
 
 export type ScoutTrip = { id: string; uids: string[]; hours: number; startedAt: number; seed: number };
 
@@ -134,13 +135,13 @@ export function trainingShare(st: GameState, partyXp: number): GameState {
 
 // ---------------------------------------------------------------- eggs and hatching
 
-/** Add found eggs; beyond the cap they are sold for Seeds. Marks species as seen. */
+/** Add found eggs; beyond the cap they are sold for Seeds. Hidden eggs mark their species seen only when they hatch. */
 export function addEggs(st: GameState, rolls: EggRoll[], now: number): { state: GameState; kept: number; sold: number } {
   let next = st;
   let kept = 0;
   let sold = 0;
   for (const roll of rolls) {
-    next = { ...next, bestiary: { ...next.bestiary, [roll.speciesId]: { caught: next.bestiary[roll.speciesId]?.caught ?? false, seen: true } } };
+    if (!eggHidden(roll)) next = { ...next, bestiary: { ...next.bestiary, [roll.speciesId]: { caught: next.bestiary[roll.speciesId]?.caught ?? false, seen: true } } };
     if (next.eggs.length >= EGG_CAP) {
       next = { ...next, tamer: { ...next.tamer, seeds: next.tamer.seeds + EXTRA_EGG_SEEDS } };
       sold++;
@@ -174,11 +175,15 @@ export function discardEgg(st: GameState, eggId: string): GameState {
   return { ...st, eggs: st.eggs.filter((e) => e.id !== eggId || e.hatchAt !== undefined) };
 }
 
-/** Hatched level: 70% of the average level of your top 5 creatures, at least the egg's level. */
-export function hatchLevel(st: GameState, egg: Pick<Egg, 'level'>): number {
+/**
+ * Hatched level: a share of the average level of your top 5 creatures, set by
+ * the egg's hatch rarity (60 / 80 / 100%; old eggs 70%), at least the egg's level.
+ */
+export function hatchLevel(st: GameState, egg: Pick<Egg, 'level' | 'hatchRarity'>): number {
   const top = [...st.roster].map((c) => c.level).sort((a, b) => b - a).slice(0, 5);
   const avg = top.length ? top.reduce((a, b) => a + b, 0) / top.length : 1;
-  return Math.min(MAX_LEVEL, Math.max(egg.level, Math.floor(avg * HATCH_LEVEL_SHARE)));
+  const share = egg.hatchRarity ? HATCH_RARITY_SHARE[egg.hatchRarity] : HATCH_LEVEL_SHARE;
+  return Math.min(MAX_LEVEL, Math.max(egg.level, Math.floor(avg * share)));
 }
 
 export type Hatched = { uid: string; name: string; firstCatch: boolean };

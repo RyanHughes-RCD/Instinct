@@ -10,6 +10,7 @@ import { GUARD_HABIT } from '../src/data/onboarding';
 import { moveDef } from '../src/data/moves';
 import { blueprint } from '../src/data/registry';
 import type { Habit } from '../src/data/types';
+import type { Egg } from '../src/game/wild';
 import { assignStation, startScout, upgradeStation, hatchingNow, stationMembers, stationSlots, startHatch } from '../src/game/den';
 import { isOver } from '../src/game/expedition';
 import { canEvolve, slotInfo } from '../src/game/progression';
@@ -115,9 +116,10 @@ export function runBot(opts: BotOptions = {}): BotResult {
     // Buy Hatchery slots when there are eggs waiting.
     if (st.eggs.length > hatchingNow(st).length + 3 && st.tamer.seeds > 600) store.apply((s) => upgradeStation(s, 'hatchery'));
     st = store.state;
-    // Hatch eggs (keep the rarest first), while Seeds allow.
+    // Hatch eggs (rarest egg first, as the player sees it), while Seeds allow.
+    const seen = (e: Egg) => e.eggRarity ?? blueprint(e.speciesId).rarity;
     const eggs = [...st.eggs].filter((e) => e.hatchAt === undefined)
-      .sort((a, b) => ['epic', 'rare', 'common'].indexOf(blueprint(a.speciesId).rarity) - ['epic', 'rare', 'common'].indexOf(blueprint(b.speciesId).rarity));
+      .sort((a, b) => ['epic', 'rare', 'common'].indexOf(seen(a)) - ['epic', 'rare', 'common'].indexOf(seen(b)));
     for (const egg of eggs) {
       st = store.state;
       if (st.tamer.seeds < HATCH_COST || hatchingNow(st).length >= stationSlots(st, 'hatchery')) break;
