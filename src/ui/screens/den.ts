@@ -11,7 +11,8 @@ import {
 } from '../../game/den';
 import { displayName } from '../../game/progression';
 import type { OwnedCreature } from '../../game/roster';
-import { previewSource, type Egg } from '../../game/wild';
+import { eggHidden, previewSource, type Egg } from '../../game/wild';
+import type { EggTier } from '../../data/wild';
 import { ELEMENT_COLORS, ROLE_ICONS, spriteUrl, tokenStyle } from '../art';
 import { openCreatureCard } from '../components/creatureCard';
 import { openSheet } from '../components/sheet';
@@ -108,23 +109,31 @@ export function denScreen(nav: Nav): HTMLElement {
   // ---- Hatchery
   const hatchSlots = stationSlots(st, 'hatchery');
   const hatching = hatchingNow(st);
+  const tierName = (t: EggTier) => t[0].toUpperCase() + t.slice(1);
   const eggRow = (egg: Egg) => {
     const sp = blueprint(egg.speciesId);
     const busy = egg.hatchAt !== undefined;
+    const hidden = eggHidden(egg);
+    const eggTier: EggTier = egg.eggRarity ?? (sp.rarity === 'boss' ? 'epic' : sp.rarity);
+    const name = hidden ? `${tierName(eggTier)} egg` : `${sp.name}${egg.shiny ? ' ✦' : ''}`;
+    const hatchTag = egg.hatchRarity ? `${tierName(egg.hatchRarity)} hatch · ` : '';
+    const facts = hidden
+      ? `${hatchTag}hatches at Lv ${hatchLevel(st, egg)}${egg.wildHabit ? ' · ✧ Wild Habit' : ''}`
+      : `${sp.rarity} · ${hatchTag}hatches at Lv ${hatchLevel(st, egg)}${egg.wildHabit ? ' · ✧ Wild Habit' : ''}${st.bestiary[egg.speciesId]?.caught ? '' : ' · new!'}`;
     return h('li', { class: 'egg' },
-      h('span', { class: 'egg-art', style: `background:${ELEMENT_COLORS[sp.element]}` }, '🥚'),
+      h('span', { class: `egg-art egg-${eggTier}`, style: hidden ? '' : `background:${ELEMENT_COLORS[sp.element]}` }, hidden ? '?' : '🥚'),
       h('div', { class: 'egg-info' },
-        h('strong', {}, `${sp.name}${egg.shiny ? ' ✦' : ''}`),
-        h('div', { class: 'muted small' }, `${sp.rarity} · hatches at Lv ${hatchLevel(st, egg)}${egg.wildHabit ? ' · ✧ Wild Habit' : ''}${st.bestiary[egg.speciesId]?.caught ? '' : ' · new!'}`),
+        h('strong', {}, name),
+        h('div', { class: 'muted small' }, facts),
         busy && h('div', { class: 'small' }, 'Hatching · ', countdown(egg.hatchAt!, now))),
       h('div', { class: 'egg-actions' },
-        h('button', { onclick: () => nav.replay(previewSource(egg)) }, 'Preview'),
+        !hidden && h('button', { onclick: () => nav.replay(previewSource(egg)) }, 'Preview'),
         !busy && h('button', {
           class: 'primary',
           disabled: hatching.length >= hatchSlots || st.tamer.seeds < HATCH_COST,
           onclick: () => apply(startHatch(store.state, egg.id, nav.now()), 'Hatching started'),
         }, `Hatch (${HATCH_COST})`),
-        !busy && h('button', { class: 'icon-btn', 'aria-label': 'Discard egg', onclick: () => confirm(`Discard the ${sp.name} egg?`) && store.load(discardEgg(store.state, egg.id)) }, '✕')));
+        !busy && h('button', { class: 'icon-btn', 'aria-label': 'Discard egg', onclick: () => confirm(`Discard the ${name}?`) && store.load(discardEgg(store.state, egg.id)) }, '✕')));
   };
 
   const upgradeBtn = (id: StationId) => {
@@ -197,7 +206,7 @@ export function denScreen(nav: Nav): HTMLElement {
     scene,
     h('div', { class: 'panel station' },
       stationHead('hatchery', hatching.length),
-      h('p', { class: 'muted small' }, `Eggs found on expeditions and scouting. Preview a fight, then hatch it (${HATCH_COST} Seeds, 5 min). ${st.eggs.length}/12 eggs.`),
+      h('p', { class: 'muted small' }, `Eggs found on expeditions and scouting. Each has an egg rarity (better odds of a rarer creature) and a hatch rarity (a higher hatch level). The creature is a surprise until it hatches (${HATCH_COST} Seeds, 5 min). ${st.eggs.length}/12 eggs.`),
       st.eggs.length ? h('ul', { class: 'eggs' }, ...st.eggs.map(eggRow)) : h('p', { class: 'hint' }, 'No eggs yet: every won fight has a 15% chance to drop one (25% after a boss).'),
       st.roster.length >= st.den.capacity && h('p', { class: 'warn-text small' }, 'The Den is full: hatched eggs wait until there is room.')),
     memberStation('training'),

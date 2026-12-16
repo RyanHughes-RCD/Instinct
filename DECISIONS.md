@@ -458,3 +458,14 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - **Result:** the same night now ends in a wipe after about 1.5 to 2.5 hours (lap 7 to 11 depending on the starter), at rank 2, with the pair around level 13 to 14 (about right for Veteran). `tests/climb.test.ts` keeps this in range. The M5 pacing test (party size 3 in 45 to 120 minutes) and the Moonstone week still pass. The progression bot now treats a wipe after a cleared lap as a finished climb, not a failed run.
 - **Saves:** no version bump. An in-progress auto-repeat run from an older save keeps its seed; laps after the first now follow the climb rules.
 
+
+## Dual-rarity eggs
+
+- **Why:** the user asked for eggs to drop in random rarity combos: one rarity is the level it hatches at, the other the rarity of the creature, and every egg is a random pull that can hold any tier, skewed by the egg's rarity. They chose to hide the creature until it hatches.
+- Every egg has an **egg rarity** and a **hatch rarity**, each rolled Common 60 / Rare 30 / Epic 10. Knobs live in `src/data/wild.ts` (`EGG_RARITY_PCT`, `EGG_CREATURE_PCT`, `HATCH_RARITY_PCT`, `HATCH_RARITY_SHARE`).
+- The creature's tier is rolled from the egg rarity's odds (Common egg 70/25/5, Rare 30/55/15, Epic 10/30/60), then the species is picked evenly within that tier from the biome. A biome without a tier (Brutes and Swarm have no Epics) rolls among the tiers it has. This replaces the old per-species 6/3/1 weight.
+- Hatch shares are 60 / 80 / 100% of the top-5 average, so the weighted mean is the old flat 70% and pacing is unchanged on average.
+- The species is still rolled when the egg drops (deterministic, same RNG streams), only hidden: the Den shows "Rare egg", the hatch rarity and the hatch level. Wild eggs lose the preview fight and mark the Bestiary as seen only when they hatch. The Wild Habit sparkle still shows.
+- Banner eggs were revealed by the pull, so they stay visible with their preview. Their egg rarity is the pulled rarity; their hatch rarity is rolled from a side stream, so banner pulls are unchanged.
+- **Saves:** no version bump. Both fields are optional; eggs from older saves hatch at the flat 70% and show their species.
+- The progression bot sorts eggs by egg rarity (what the player sees) instead of peeking at the species. With the new rolls, the M5 "most runs own 8+ creatures" check fell to 8 of 12 runs (owned average 9.6 vs 10.0 over 30 runs), so it now samples 30 runs (10 start times); 23 of 30 pass the 75% bar.

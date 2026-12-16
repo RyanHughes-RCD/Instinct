@@ -7,7 +7,9 @@ import { moveDef } from '../data/moves';
 import type { EnemyTypeId } from '../data/expeditions';
 import { blueprint } from '../data/registry';
 import type { Habit } from '../data/types';
-import { EGG_CHANCE_PCT, PREVIEW_TICKS, RARITY_WEIGHT, SHINY_ONE_IN, WILD_BIOMES, WILD_HABIT_POOL, WILD_HABIT_PCT } from '../data/wild';
+import {
+  EGG_CHANCE_PCT, EGG_CREATURE_PCT, EGG_RARITY_PCT, EGG_TIERS, HATCH_RARITY_PCT, PREVIEW_TICKS, SHINY_ONE_IN, type EggTier,
+  WILD_BIOMES, WILD_HABIT_POOL, WILD_HABIT_PCT } from '../data/wild';
 import { nextFloat, type RngState } from '../sim/rng';
 import { validateHabit } from './habitRules';
 import type { ReplaySource } from './replay';
@@ -21,6 +23,10 @@ export type Egg = {
   level: number;
   wildHabit?: Habit;
   shiny: boolean;
+  /** Skews the creature's rarity; shown while the creature is hidden. Missing on eggs from before Dec 2026. */
+  eggRarity?: EggTier;
+  /** Sets the hatch level (HATCH_RARITY_SHARE). Missing on old eggs: they hatch at the flat 70%. */
+  hatchRarity?: EggTier;
   from: EnemyTypeId | 'scout' | 'banner';
   foundAt: number;
   /** Set while it sits in the Hatchery. */
@@ -31,16 +37,31 @@ export type EggRoll = Omit<Egg, 'id' | 'foundAt'>;
 
 const ALL_UNLOCKED: UnlockState = { stage: MAX_STAGE, partySize: 5, gridCols: 4, fineParams: true };
 
-function pickSpecies(r: RngState, list: string[]): string | null {
-  const weighted = list.map((id) => ({ id, w: RARITY_WEIGHT[blueprint(id).rarity] })).filter((x) => x.w > 0);
-  const total = weighted.reduce((a, x) => a + x.w, 0);
-  if (!total) return null;
+function pickTier(r: RngState, pct: Record<EggTier, number>, allowed: EggTier[] = EGG_TIERS): EggTier {
+  const total = allowed.reduce((a, t) => a + pct[t], 0);
   let roll = nextFloat(r) * total;
-  for (const x of weighted) {
-    roll -= x.w;
-    if (roll < 0) return x.id;
+  for (const t of allowed) {
+    roll -= pct[t];
+    if (roll < 0) return t;
   }
-  return weighted[weighted.length - 1].id;
+  return allowed[allowed.length - 1];
+}
+
+export function rollEggRarity(r: RngState): EggTier {
+  return pickTier(r, EGG_RARITY_PCT);
+}
+
+export function rollHatchRarity(r: RngState): EggTier {
+  return pickTier(r, HATCH_RARITY_PCT);
+}
+
+/** The creature inside an egg: its rarity skewed by the egg's, then any species of that rarity in the list. */
+function pickSpecies(r: RngState, list: string[], egg: EggTier): string | null {
+  const byTier = (t: EggTier) => list.filter((id) => blueprint(id).rarity === t);
+  const present = EGG_TIERS.filter((t) => byTier(t).length > 0);
+  if (!present.length) return null;
+  const pool = byTier(pickTier(r, EGG_CREATURE_PCT[egg], present));
+  return pool[Math.min(pool.length - 1, Math.floor(nextFloat(r) * pool.length))];
 }
 
 /** The Wild Habit a species would carry: the first pool entry it can use, whatever is unlocked. */
@@ -58,14 +79,16 @@ export function wildHabitFor(speciesId: string, r: RngState): Habit | null {
   return null;
 }
 
-/** A wild creature of a biome, with its Wild Habit and shiny rolls. */
+/** A wild egg from a biome: egg rarity, the creature inside, its Wild Habit and shiny rolls, and hatch rarity. */
 export function rollWild(r: RngState, species: string[], level: number, from: Egg['from']): EggRoll | null {
-  const speciesId = pickSpecies(r, species);
+  const eggRarity = rollEggRarity(r);
+  const speciesId = pickSpecies(r, species, eggRarity);
   if (!speciesId) return null;
   const shiny = nextFloat(r) * SHINY_ONE_IN < 1;
   const carries = shiny || nextFloat(r) * 100 < WILD_HABIT_PCT;
   const wildHabit = carries ? wildHabitFor(speciesId, r) ?? undefined : undefined;
-  return { speciesId, level: Math.max(1, level), shiny, from, ...(wildHabit ? { wildHabit } : {}) };
+  const hatchRarity = rollHatchRarity(r);
+  return { speciesId, level: Math.max(1, level), shiny, from, eggRarity, hatchRarity, ...(wildHabit ? { wildHabit } : {}) };
 }
 
 /** After a won encounter: maybe an egg from the biome (15%, or 25% after a boss). */
@@ -73,6 +96,11 @@ export function rollEncounterEgg(r: RngState, type: EnemyTypeId, level: number, 
   const pct = boss ? EGG_CHANCE_PCT.boss : EGG_CHANCE_PCT.fight;
   if (nextFloat(r) * 100 >= pct) return null;
   return rollWild(r, WILD_BIOMES[type], level, type);
+}
+
+/** Whether the egg still hides its creature: every unhatched egg except banner pulls, which were revealed on the pull. */
+export function eggHidden(egg: Pick<Egg, 'from'>): boolean {
+  return egg.from !== 'banner';
 }
 
 /** The habits a wild creature fights with: its Wild Habit, then sensible defaults. */

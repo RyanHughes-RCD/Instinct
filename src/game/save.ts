@@ -19,6 +19,7 @@ import { rankFor } from './progression';
 import type { OwnedCreature } from './roster';
 import type { BestiaryEntry, GameState, Preset } from './store';
 import type { Egg } from './wild';
+import { EGG_TIERS } from '../data/wild';
 
 export const SAVE_KEY = 'instinct-save';
 export const CURRENT_VERSION = 3;
@@ -165,6 +166,8 @@ export function fromSave(save: SaveV3, fightId = 'brute_pair'): GameState {
 
 // ---------- parsing, migration, validation ----------
 
+const isEggTier = (x: unknown): boolean => typeof x === 'string' && (EGG_TIERS as string[]).includes(x);
+
 export type ParseResult = { ok: true; save: SaveV3 } | { ok: false; error: string };
 
 export function migrate(raw: Record<string, unknown>, migrations: Record<number, Migration> = MIGRATIONS): Record<string, unknown> | string {
@@ -266,7 +269,8 @@ function validate(s: Record<string, unknown>): string | null {
     if (err) return err;
   }
   if (!Array.isArray(s.eggs) || !s.eggs.every((e) => isObj(e) && typeof e.id === 'string' && knownSpecies(e.speciesId) && isNum(e.level) &&
-    (e.hatchAt === undefined || isNum(e.hatchAt)) && (e.wildHabit === undefined || isHabit(e.wildHabit)))) return 'eggs are invalid';
+    (e.hatchAt === undefined || isNum(e.hatchAt)) && (e.wildHabit === undefined || isHabit(e.wildHabit)) &&
+    (e.eggRarity === undefined || isEggTier(e.eggRarity)) && (e.hatchRarity === undefined || isEggTier(e.hatchRarity)))) return 'eggs are invalid';
   const d = s.den;
   if (!isObj(d) || !isNum(d.capacity) || !isNum(d.hearthSince) || !isObj(d.slots) || !Object.values(d.slots).every(isNum) ||
     !Array.isArray(d.trips) || !d.trips.every((t) => isObj(t) && typeof t.id === 'string' && Array.isArray(t.uids) && isNum(t.hours) &&

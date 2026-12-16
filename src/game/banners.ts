@@ -14,6 +14,7 @@ import { attuneCost } from '../data/spellpower';
 import type { LegendaryId, Rarity } from '../data/types';
 import { hash, nextFloat, nextInt, type RngState } from '../sim/rng';
 import { addEggs } from './den';
+import { rollHatchRarity } from './wild';
 import { addLoot, rollItem, rollRune, type GearItem, type RuneItem } from './loot';
 import type { OwnedCreature } from './roster';
 import type { GameState } from './store';
@@ -172,7 +173,10 @@ export function pull(st: GameState, banner: BannerId, count: 1 | 10, now: number
       const o = rollCreature(next, now, force);
       next = o.state;
       if (rank(o.roll.rarity) >= 1) sawRare = true;
-      const added = addEggs(next, [{ speciesId: o.roll.speciesId, level: 1, shiny: false, from: 'banner' }], now);
+      // The pulled rarity is the egg's rarity; its hatch rarity is rolled on a side stream so pulls stay the same.
+      const hatchRarity = rollHatchRarity({ rng: hash((st.createdAt % 0x7fffffff) ^ 0x4a7c4, next.banners.creature.pulls) });
+      const eggRarity = o.roll.rarity === 'boss' ? 'epic' : o.roll.rarity;
+      const added = addEggs(next, [{ speciesId: o.roll.speciesId, level: 1, shiny: false, from: 'banner', eggRarity, hatchRarity }], now);
       next = added.state;
       const egg = added.kept ? next.eggs[next.eggs.length - 1] : undefined;
       results.push({ kind: 'creature', ...o.roll, ...(egg ? { eggId: egg.id } : { sold: true }) });

@@ -15,7 +15,29 @@ export const WILD_BIOMES: Record<EnemyTypeId, string[]> = {
   tricksters: [],
 };
 
-export const RARITY_WEIGHT: Record<Rarity, number> = { common: 6, rare: 3, epic: 1, boss: 0 };
+/**
+ * Every egg drops with two independent rarities (Dec 2026):
+ * - its egg rarity, which skews the odds of the creature inside (any tier can hatch from any egg);
+ * - its hatch rarity, which sets the level it hatches at.
+ * The creature stays hidden until it hatches.
+ */
+export type EggTier = Exclude<Rarity, 'boss'>;
+export const EGG_TIERS: EggTier[] = ['common', 'rare', 'epic'];
+/** Odds of each egg rarity, in percent. */
+export const EGG_RARITY_PCT: Record<EggTier, number> = { common: 60, rare: 30, epic: 10 };
+/** Odds of the creature's rarity inside each egg rarity, in percent. */
+export const EGG_CREATURE_PCT: Record<EggTier, Record<EggTier, number>> = {
+  common: { common: 70, rare: 25, epic: 5 },
+  rare: { common: 30, rare: 55, epic: 15 },
+  epic: { common: 10, rare: 30, epic: 60 },
+};
+/** Odds of each hatch rarity, in percent. */
+export const HATCH_RARITY_PCT: Record<EggTier, number> = { common: 60, rare: 30, epic: 10 };
+/**
+ * Share of the top-5 average level an egg hatches at, by hatch rarity.
+ * The weighted mean is 0.7, the old flat catch-up share, so pacing holds.
+ */
+export const HATCH_RARITY_SHARE: Record<EggTier, number> = { common: 0.6, rare: 0.8, epic: 1.0 };
 
 /** Percent chance of an egg after a won fight / a won boss fight. */
 export const EGG_CHANCE_PCT = { fight: 15, boss: 25 };

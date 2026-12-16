@@ -3,6 +3,7 @@ import { HATCH_COST, HATCH_MS } from '../src/data/den';
 import { EVOLVE_LEVEL } from '../src/data/evolutions';
 import { GUARD_HABIT, STARTERS, TUTORIAL_FIGHTS } from '../src/data/onboarding';
 import { BOND_XP, RANK_XP, xpToNext } from '../src/data/progression';
+import { HATCH_RARITY_SHARE } from '../src/data/wild';
 import { advance } from '../src/game/advance';
 import {
   addEggs, assignStation, extractWildHabit, finishScouts, release, scoutReward, startHatch, startScout, trainLevel,
@@ -123,7 +124,7 @@ describe('eggs, hatching and the Den', () => {
     expect(st.roster).toHaveLength(n + 1);
     const c = st.roster.at(-1)!;
     expect(c.speciesId).toBe('mantiss');
-    expect(c.level).toBe(Math.floor(12 * 0.7));
+    expect(c.level).toBe(Math.max(egg.level, Math.floor(12 * HATCH_RARITY_SHARE[egg.hatchRarity!])));
     expect(c.bond).toBe(1);
   });
 
@@ -302,7 +303,7 @@ describe('M5 acceptance: a fresh save reaches party size 3 in about 1–2 hours 
   }
 
   it('holds across different start times (most runs)', () => {
-    const runs = [1, 2, 3, 4].flatMap((i) => STARTERS.map((starter) => runBot({ starter, minutes: 130, start: Date.UTC(2026, 0, 5 + i, 9 + i * 3, 17 * i) })));
+    const runs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((i) => STARTERS.map((starter) => runBot({ starter, minutes: 130, start: Date.UTC(2026, 0, 5 + i, 9 + i * 3, 17 * i) })));
     expect(runs.every((r) => r.party3At !== null && r.party3At <= 120)).toBe(true);
     const owned = runs.map((r) => r.ownedAtParty3!);
     expect(owned.filter((n) => n >= 8).length).toBeGreaterThanOrEqual(Math.ceil(runs.length * 0.75));

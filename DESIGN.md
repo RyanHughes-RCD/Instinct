@@ -459,7 +459,7 @@ Neither is better. Each is the clear pick for some expeditions and the wrong pic
 
 A new catch shouldn't feel like a 2-hour grind before it's usable.
 
-- **Catch-up levels:** eggs hatch at 70% of the average level of the player's top 5 creatures (minimum the egg's base level).
+- **Catch-up levels:** eggs hatch at a share of the average level of the player's top 5 creatures (minimum the egg's base level). The share is set by the egg's hatch rarity: Common 60%, Rare 80%, Epic 100% (70% on average).
 - **Habit templates:** the player can save a habit list as a template per sub-role and paste it onto any creature of that sub-role in one tap. Missing slots and locked parts are skipped and flagged.
 - **Starter Bond:** new catches hatch at Bond 1 (3 habit slots, or the species cap if lower).
 - **Trial run:** from the creature card, "Try in party" runs a free preview of the last expedition fight with the new creature swapped in, using the re-sim tools from Replay. The player sees whether it helps before committing.
@@ -502,6 +502,7 @@ Conditions, targets and actions are **account-wide unlocks**. Most arrive on the
 **Catching:**
 
 - Each expedition type has its own wild biome with 4–6 species. After an encounter, there's a 15% chance (25% on boss floors) that a wild creature appears as a catchable egg.
+- **Dual-rarity eggs:** every egg drops with two random rarities. Its **egg rarity** (Common 60% · Rare 30% · Epic 10%) skews the creature inside, which can be any tier the biome has (Common egg 70/25/5 Common/Rare/Epic, Rare egg 30/55/15, Epic egg 10/30/60). Its **hatch rarity** (Common 60% · Rare 30% · Epic 10%) sets the hatch level (see Catch-up levels). The creature stays hidden until it hatches, so wild eggs have no preview fight; banner eggs are already revealed by the pull.
 - Wild creatures run their own habit lists. Before catching, the player can **watch a short preview fight** that shows those habits in the log. This is how players learn new tactics.
 - About 1 in 10 wild creatures carries a **Wild Habit**: a pre-filled habit that may use a condition, target or action the player hasn't unlocked yet. It shows with a sparkle.
 
