@@ -458,3 +458,9 @@ DESIGN.md gained "Auto-attacks, abilities and spellpower", "Species passives", "
 - **Result:** the same night now ends in a wipe after about 1.5 to 2.5 hours (lap 7 to 11 depending on the starter), at rank 2, with the pair around level 13 to 14 (about right for Veteran). `tests/climb.test.ts` keeps this in range. The M5 pacing test (party size 3 in 45 to 120 minutes) and the Moonstone week still pass. The progression bot now treats a wipe after a cleared lap as a finished climb, not a failed run.
 - **Saves:** no version bump. An in-progress auto-repeat run from an older save keeps its seed; laps after the first now follow the climb rules.
 
+
+## Run results splash
+
+- **When:** a run ends (a wipe, or a run without auto-repeat beating its boss) while the player is away, and catching up on the next launch (or on coming back to the tab) is what resolves it. It shows after the landing splash, in place of the "While you were away" sheet. A run that ends while the player is watching gets no splash; the live view already shows it.
+- **What:** the dungeon's scene with "Run over" or "Victory!", where it ended and how long they were away; each party member with their level before and after and an XP bar; rooms cleared, laps (climbs only) and Seeds for the whole run; tamer rank with its progress bar; one-liners for first clears, unlocks, Moonstones, eggs and hatches; and every piece of gear and every rune found, best first. Buttons: Replay wipe, Open loot (Den → Loot) and Continue.
+- **Scope of the numbers:** rooms, laps and Seeds are for the whole run (from the expedition). Level ups and loot are what happened while away, which for an overnight run is nearly all of it. The away summary now carries the found items themselves and each creature's starting level for this. No save change.

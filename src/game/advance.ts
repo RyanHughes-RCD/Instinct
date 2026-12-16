@@ -14,7 +14,7 @@ import {
 } from './expedition';
 import { addEggs, creditHearth, finishHatches, finishScouts, refreshUnlocks, trainingShare, tripEnds, type Hatched, type ScoutReward } from './den';
 import { addBondXp, addCreatureXp, addTamerXp, displayName } from './progression';
-import { addLoot, loadoutOf } from './loot';
+import { addLoot, loadoutOf, type GearItem, type RuneItem } from './loot';
 import { bossMoonstones } from './banners';
 import type { OwnedCreature } from './roster';
 import type { GameState } from './store';
@@ -44,6 +44,10 @@ export type ProgressSummary = {
   items: number;
   runes: number;
   legendaries: string[];
+  /** The gear and runes themselves, in the order found (for the run results screen). */
+  found: { items: GearItem[]; runes: RuneItem[] };
+  /** Each creature's level when the summary started, for "Lv 12 → 14". */
+  startLevels: Record<string, number>;
   /** Moonstones earned (M10). */
   moonstones: number;
   hatched: Hatched[];
@@ -55,6 +59,7 @@ function emptySummary(st: GameState, awayMs: number): ProgressSummary {
     awayMs, results: [], seeds: 0, wins: 0, runsCompleted: 0, wiped: false, completed: false, capped: false, newClears: [],
     moonstones: 0, levelUps: [], ranksGained: 0, rank: st.tamer.rank, stageBefore: st.unlocks.stage, stageAfter: st.unlocks.stage,
     partySizeBefore: st.unlocks.partySize, partySizeAfter: st.unlocks.partySize, eggsFound: 0, eggsSold: 0, items: 0, runes: 0, legendaries: [], hatched: [], scouts: [],
+    found: { items: [], runes: [] }, startLevels: Object.fromEntries(st.roster.map((c) => [c.uid, c.level])),
   };
 }
 
@@ -98,6 +103,8 @@ function applyResult(st: GameState, e: ExpeditionState, r: EncounterResult, at: 
     next = l.state;
     sum.items += l.items.length;
     sum.runes += l.runes.length;
+    sum.found.items.push(...l.items);
+    sum.found.runes.push(...l.runes);
     sum.legendaries.push(...l.items.filter((i) => i.legendary).map((i) => i.name));
   }
   if (r.egg) {
